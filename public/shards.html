@@ -1,0 +1,249 @@
+<!-- @scry.entry
+id: code.captchapocalypse-shards-level~13e04fa5
+kind: code
+summary: >
+  Embed-only play area for the live "HUMAN shards" CAPTCHA level on
+  captchapocalypse / hypercaptcha. The word HUMAN is drawn on a canvas, cut
+  into small triangle shards, and each shard is pushed along the ray from
+  one target camera position to a random depth and scaled, so it reads
+  only from that viewpoint; several hundred loose letter-piece shards fill
+  the whole cloud volume as noise. The player drags to orbit (no zoom or
+  pan); within 8 degrees the camera snaps, the noise fades to ghosts, and
+  the player types what they see. Loaded by public/index.html in a .gwrap
+  iframe at /shards and talks to it over postMessage: posts {sh:1,ready},
+  {sh:1,say,c}, {sh:1,enter}, {sh:1,done,say,c:'ok'}; takes {shCmd:id}
+  for verify, reload, audio and info. Also: anamorphic captcha, shards
+  spell HUMAN, find the angle, three.js iframe level, postMessage level
+  protocol, sh namespace, shCmd, one true angle, captchapocalypse,
+  hypercaptcha
+status: active
+weight: 0.4
+tags:
+  - "topic:absurd-captchas"
+  - "absurd-captchas"
+  - "feature:human-shards"
+  - "human-shards"
+  - "tech:threejs"
+  - "threejs"
+rationale: >
+  Ships variant 1 ("One true angle") of the HUMAN shards mock as a live
+  level, kept in its own page so the three.js renderer only exists while
+  the level is on screen, matching the whack-a-mole iframe pattern.
+applies: >
+  changing the HUMAN shards level, tuning shard difficulty or noise count,
+  editing the sh postMessage protocol, debugging the shards iframe
+seeded_questions:
+  - "Where is the live HUMAN shards captcha level?"
+  - "captchapocalypse shards.html postMessage sh shCmd"
+  - "How does the shards level tell the parent page it is done?"
+  - "How many noise shards does the shards level use?"
+@scry.entry.end -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--card:light-dark(#fff,#1c1f2b);--cink:light-dark(#1d1f27,#eceef5);--muted:light-dark(#6b7080,#9aa0b4);--line:light-dark(#d9dce5,#353a4d);--acc:#ffcf33;--ok:#2fa36b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:transparent;overscroll-behavior:none}
+body{color:var(--cink);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.view{position:relative;flex:1;min-height:120px;background:#eef0e6;border:1px solid var(--line);border-radius:4px;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;transition:box-shadow .2s}
+.view.grab{cursor:grabbing}
+.view.lined{border-color:var(--ok);box-shadow:inset 0 0 0 2px var(--ok)}
+.view canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
+.view:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.lab{font-size:14px;color:var(--muted);display:block;margin:10px 0 4px}
+input{font:16px Inter,sans-serif;width:100%;padding:11px 12px;min-height:44px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--cink);letter-spacing:.08em}
+input:disabled{opacity:.6}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="view" id="view" tabindex="0" role="img" aria-label="Scattered shards."></div>
+<label class="lab" for="ans">Characters</label>
+<input id="ans" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const tell=m=>{if(parent!==window)parent.postMessage(Object.assign({sh:1},m),location.origin)};
+const D=Math.PI/180,R=7,PW=5.4,PH=1.76,TOL=8*D,DRAG=.4*D;
+const CW=1024,CH=Math.round(CW*PH/PW);
+const COLS=30,ROWS=10;      /* letter cut: small pieces */
+const NOISE=460;            /* loose letter pieces that never line up */
+const GHOST=.08;            /* noise opacity once aligned */
+const READ='Readable. Type what you see.';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const UP=new THREE.Vector3(0,1,0);
+const wrap=a=>((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const dirOf=(az,el)=>new THREE.Vector3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));
+const view=document.getElementById('view'),inp=document.getElementById('ans');
+
+/* ---------- 2D letters, cut into triangle shards ---------- */
+function wordCanvas(word){
+  const c=document.createElement('canvas');c.width=CW;c.height=CH;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
+  const n=word.length,step=CW*.86/n,x0=CW*.07+step/2;
+  for(let i=0;i<n;i++){g.save();g.translate(x0+i*step+rand(-8,8),CH/2+rand(-14,14));g.rotate(rand(-.2,.2));
+    g.font=`700 ${Math.round(rand(205,235))}px Fredoka, Georgia, serif`;g.fillText(word[i],0,8);g.restore()}
+  return c;
+}
+function cut(canvas){
+  const a=canvas.getContext('2d').getImageData(0,0,CW,CH).data;
+  const ink=(u,v)=>{const x=Math.min(CW-1,Math.max(0,u*CW|0)),y=Math.min(CH-1,Math.max(0,(1-v)*CH|0));return a[(y*CW+x)*4+3]>128};
+  const P=[];
+  for(let j=0;j<=ROWS;j++){P[j]=[];for(let i=0;i<=COLS;i++){const e=i===0||j===0||i===COLS||j===ROWS;
+    P[j][i]=[(i+(e?0:rand(-.38,.38)))/COLS,(j+(e?0:rand(-.38,.38)))/ROWS]}}
+  const tris=[];
+  for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
+    const p00=P[j][i],p10=P[j][i+1],p01=P[j+1][i],p11=P[j+1][i+1];
+    for(const tr of Math.random()<.5?[[p00,p10,p11],[p00,p11,p01]]:[[p00,p10,p01],[p10,p11,p01]]){
+      let hit=0;
+      for(let k=0;k<30;k++){let r1=Math.random(),r2=Math.random();if(r1+r2>1){r1=1-r1;r2=1-r2}
+        if(ink(tr[0][0]+r1*(tr[1][0]-tr[0][0])+r2*(tr[2][0]-tr[0][0]),tr[0][1]+r1*(tr[1][1]-tr[0][1])+r2*(tr[2][1]-tr[0][1])))hit++}
+      if(hit>=2)tris.push(tr);
+    }
+  }
+  return tris;
+}
+const INK=[.12,.15,.26];
+const tint=()=>{const k=rand(.75,1.25);return[INK[0]*k,INK[1]*k,INK[2]*k]};
+function meshOf(canvas,pos,uv,col){
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  return new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,vertexColors:true,alphaTest:.5,transparent:true,opacity:1,side:THREE.DoubleSide}));
+}
+/* Each shard is the 2D triangle on the image plane through the origin,
+   pushed along the rays from the target camera position T by a factor s:
+   world = T + s*(P - T). Its projection from T is unchanged for any s. */
+function frameOf(az,el){const T=dirOf(az,el).multiplyScalar(R),f=T.clone().negate().normalize();
+  const r=new THREE.Vector3().crossVectors(f,UP).normalize();return{T,r,u:new THREE.Vector3().crossVectors(r,f)}}
+function wordMesh(az,el){
+  const canvas=wordCanvas('HUMAN'),{T,r,u}=frameOf(az,el),pos=[],uv=[],col=[],P=new THREE.Vector3();
+  for(const tr of cut(canvas)){const s=rand(.5,1.6),c=tint();
+    for(const [U,V] of tr){P.copy(r).multiplyScalar((U-.5)*PW).addScaledVector(u,(V-.5)*PH).sub(T).multiplyScalar(s).add(T);
+      pos.push(P.x,P.y,P.z);uv.push(U,V);col.push(...c)}}
+  return meshOf(canvas,pos,uv,col);
+}
+/* Noise: pieces of other letters, same size and ink, spread through the whole
+   cloud volume (some along the target cone, most in a ball) at random angles,
+   so no side view shows a streak pointing at the answer. */
+function noiseMesh(az,el,count){
+  const L='HUMANBCDEKRSTWXYZ',rw=()=>Array.from({length:5},()=>L[Math.random()*L.length|0]).join('');
+  const canvas=document.createElement('canvas');canvas.width=CW;canvas.height=CH*2;
+  const g=canvas.getContext('2d');g.drawImage(wordCanvas(rw()),0,0);g.drawImage(wordCanvas(rw()),0,CH);
+  /* cut each half; V is remapped into the stacked texture */
+  let tris=[];
+  for(const half of [0,1]){const tmp=document.createElement('canvas');tmp.width=CW;tmp.height=CH;
+    tmp.getContext('2d').drawImage(canvas,0,half*CH,CW,CH,0,0,CW,CH);
+    tris=tris.concat(cut(tmp).map(tr=>tr.map(([U,V])=>[U,(V+1-half)/2])))}
+  tris.sort(()=>Math.random()-.5);
+  const {T,r,u}=frameOf(az,el),pos=[],uv=[],col=[],q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),at=new THREE.Vector3();
+  for(let i=0;i<count;i++){const tr=tris[i%tris.length];
+    const cu=(tr[0][0]+tr[1][0]+tr[2][0])/3,cv=(tr[0][1]+tr[1][1]+tr[2][1])/3;
+    if(Math.random()<.3){const s=rand(.5,1.6);at.copy(r).multiplyScalar(rand(-.65,.65)*PW).addScaledVector(u,rand(-.8,.8)*PH).sub(T).multiplyScalar(s).add(T)
+      .add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(.7))}
+    else at.set(rand(-1,1),rand(-1,1),rand(-1,1)).normalize().multiplyScalar(Math.cbrt(Math.random())*4.4);
+    q.setFromEuler(e.set(rand(0,6.3),rand(0,6.3),rand(0,6.3)));const sc=rand(.8,1.5),c=tint();
+    for(const [U,V] of tr){v.set((U-cu)*PW*sc,(V-cv)*PH*2*sc,0).applyQuaternion(q).add(at);pos.push(v.x,v.y,v.z);uv.push(U,V);col.push(...c)}}
+  return meshOf(canvas,pos,uv,col);
+}
+
+/* ---------- state ---------- */
+let renderer=null,scene,cam,word=null,noise=null,tgt=null,az=0,el=0,aligned=false,found=false,done=false,anim=null,dirty=true,lock=false,raf=0;
+const say=(t,c='bad')=>tell({say:t,c});
+
+function disposeMesh(m){if(!m)return;scene.remove(m);m.geometry.dispose();m.material.map.dispose();m.material.dispose()}
+function setOp(m,o){m.material.opacity=o;m.material.alphaTest=.5*o;m.material.depthWrite=o>.5;m.userData.t0=null}
+function fadeTo(m,o){if(reduce)return setOp(m,o);const u=m.userData;u.from=m.material.opacity;u.to=o;u.t0=performance.now();m.material.depthWrite=o>.5}
+const dist=()=>Math.acos(Math.min(1,dirOf(az,el).dot(tgt.dir)));
+
+function build(){
+  disposeMesh(word);disposeMesh(noise);
+  tgt={az:rand(-Math.PI,Math.PI),el:rand(-8,28)*D};tgt.dir=dirOf(tgt.az,tgt.el);
+  word=wordMesh(tgt.az,tgt.el);noise=noiseMesh(tgt.az,tgt.el,NOISE);scene.add(word,noise);
+  for(let i=0;i<200;i++){az=rand(-Math.PI,Math.PI);el=rand(-20,40)*D;if(dist()>50*D)break}
+  aligned=false;found=false;done=false;anim=null;view.classList.remove('lined');inp.value='';inp.disabled=false;dirty=true;
+}
+function align(){aligned=true;found=true;fadeTo(noise,GHOST);view.classList.add('lined');if(!done)say(READ,'info')}
+function unalign(){aligned=false;fadeTo(noise,1);view.classList.remove('lined');if(!done)say('','info')}
+function tween(){if(reduce){az=tgt.az;el=tgt.el;dirty=true;return}anim={a0:az,e0:el,da:wrap(tgt.az-az),de:tgt.el-el,t0:performance.now(),dur:260}}
+function moved(){dirty=true;if(aligned&&dist()>TOL)unalign();if(!aligned&&dist()<TOL){align();tween();lock=true}}
+
+function frame(now){
+  raf=0;
+  if(anim){const k=Math.min(1,(now-anim.t0)/anim.dur),e=1-Math.pow(1-k,3);az=wrap(anim.a0+anim.da*e);el=anim.e0+anim.de*e;dirty=true;if(k>=1)anim=null}
+  const u=noise&&noise.userData;
+  if(u&&u.t0!=null){const k=Math.min(1,(now-u.t0)/220);const o=u.from+(u.to-u.from)*k;noise.material.opacity=o;noise.material.alphaTest=.5*o;if(k>=1)u.t0=null;dirty=true}
+  if(dirty){cam.position.copy(dirOf(az,el).multiplyScalar(R));cam.lookAt(0,0,0);renderer.render(scene,cam);dirty=false}
+  kick();
+}
+function kick(){if(!raf&&!document.hidden&&renderer)raf=requestAnimationFrame(frame)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0}else{dirty=true;kick()}});
+
+/* ---------- input: orbit with no zoom or pan ---------- */
+let drag=null;
+view.addEventListener('pointerdown',e=>{if(!renderer)return;drag={x:e.clientX,y:e.clientY,id:e.pointerId};lock=false;anim=null;view.setPointerCapture(e.pointerId);view.classList.add('grab')});
+view.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||lock)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  az=wrap(az-dx*DRAG);el=Math.max(-80*D,Math.min(80*D,el+dy*DRAG));moved()});
+const up=e=>{if(!drag||e.pointerId!==drag.id)return;drag=null;view.classList.remove('grab');if(aligned&&!anim&&dist()>.01)tween();lock=false};
+view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
+view.addEventListener('keydown',e=>{const k={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!k||!renderer)return;
+  e.preventDefault();anim=null;az=wrap(az+k[0]*3*D);el=Math.max(-80*D,Math.min(80*D,el+k[1]*3*D));moved()});
+/* Enter asks the parent to press its own VERIFY; nothing is submitted here */
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();tell({enter:1})}});
+
+function check(){
+  if(done)return;
+  const t=inp.value.toUpperCase().replace(/\s+/g,'');
+  if(!t)return say('Please type the characters.');
+  if(t==='HUMAN'&&found){done=true;inp.disabled=true;return tell({done:1,say:'Verified. One angle out of all of them, and you found it.',c:'ok'})}
+  if(t==='HUMAN')return say('Correct, but you never lined it up. We saw you guess.');
+  say('Those are not the characters. Look again.');
+}
+addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.shCmd)return;const id=e.data.shCmd;
+  if(id==='verify')check();
+  else if(id==='reload'){if(renderer)build();say('New challenge loaded. The shards have been re-thrown.','info')}
+  else if(id==='audio')say('Audio challenge is not available. The shards make no sound.','info');
+  else if(id==='info')say('Help: we cannot tell you how to be human. That is the whole point.','info')});
+
+/* ---------- boot ---------- */
+(async()=>{
+  try{await Promise.race([document.fonts.load('700 200px Fredoka'),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+  try{renderer=new THREE.WebGLRenderer({antialias:true});if(!renderer.getContext())renderer=null}catch(e){renderer=null}
+  if(!renderer){
+    /* no WebGL: show the word already assembled so the level stays passable */
+    const c=wordCanvas('HUMAN'),o=document.createElement('canvas');o.width=CW;o.height=Math.round(CW/1.2);
+    const g=o.getContext('2d');g.fillStyle='#eef0e6';g.fillRect(0,0,o.width,o.height);g.globalCompositeOperation='source-over';
+    const t=document.createElement('canvas');t.width=CW;t.height=CH;const tg=t.getContext('2d');tg.drawImage(c,0,0);tg.globalCompositeOperation='source-in';tg.fillStyle='#262f47';tg.fillRect(0,0,CW,CH);
+    g.drawImage(t,0,(o.height-CH)/2);view.appendChild(o);found=true;tell({ready:1});return;
+  }
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0xeef0e6,1);
+  view.appendChild(renderer.domElement);
+  scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(40,1.2,.05,60);
+  new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;
+    /* keep the word's width in frame on narrow or tall views */
+    cam.fov=cam.aspect<1.2?2*Math.atan(Math.tan(20*D)*1.2/cam.aspect)/D:40;cam.updateProjectionMatrix();dirty=true;kick()}).observe(view);
+  build();
+  requestAnimationFrame(()=>{dirty=true;frame(performance.now());tell({ready:1})});
+})();
+addEventListener('pagehide',()=>{cancelAnimationFrame(raf);raf=0;if(renderer){disposeMesh(word);disposeMesh(noise);renderer.dispose();renderer.forceContextLoss();renderer=null}});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+window.__sh={get:()=>({az,el,tgt,aligned,found,done,tris:word?(word.geometry.attributes.position.count+noise.geometry.attributes.position.count)/3:0})}; /* read-only hook for automated checks */
+</script>
+</body>
+</html>

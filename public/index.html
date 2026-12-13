@@ -347,6 +347,18 @@ const L=[
  r(){state.m=0;bd.innerHTML=`<div class="pair"><div>${scene}</div><div id="rt" style="cursor:crosshair">${scene}</div></div><p class="lab" id="cnt">Differences marked: 0</p>`;
   $('rt').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.insertAdjacentHTML('beforeend',`<span class="mark" style="left:${e.clientX-r.left}px;top:${e.clientY-r.top}px"></span>`);state.m++;$('cnt').textContent='Differences marked: '+state.m}},
  c(){if(state.m===0)return true;const n=state.m;this.r();return `There are no differences. They are the same picture. You found ${n}.`}},
+{ s:'',t:'Type the characters you see',e:'',
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:10/11;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="sf" src="/shards" title="Characters"></iframe></div>`;
+  const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.sh)return;
+   if(e.data.ready){const f=$('sf');if(f)f.classList.add('on');return}
+   if(e.data.enter){if(!vb.disabled)vb.click();return}
+   if(e.data.done){state.done=1;pass(e.data.say||'Verified.');return}
+   if(e.data.say!=null)say(e.data.say,e.data.c||'bad')};
+  addEventListener('message',on);const shown=setTimeout(()=>{const f=$('sf');if(f)f.classList.add('on')},8000);
+  state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
+  state.cmd=id=>{const f=$('sf');if(f&&f.contentWindow)f.contentWindow.postMessage({shCmd:id},location.origin)}},
+ /* the answer box is inside the iframe: ask it to check; it answers with done (then pass) or a reply */
+ c(){if(state.done)return true;state.cmd('verify');return null}},
 { s:'Stillness check',t:'Press and hold. Do not move.',e:'Robots twitch. Humans are calm, apparently.',noVerify:1,
  r(){bd.innerHTML=`<div class="still" id="st"><div><svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="#d9dce5" stroke-width="10"/><circle id="rg" cx="60" cy="60" r="50" fill="none" stroke="#1a73e8" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/></svg><div id="stt">Press and hold here for 4 seconds</div></div></div>`;
   const st=$('st');let t0=0,p0=null,raf=0;
