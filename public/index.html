@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>/* temporary test link: /?try=sandwich opens the 3D sandwich level; remove later. /?try=create opens create-your-own. /?try=spoon starts the game at the egg-and-spoon level (handled by the engine below). */{const t=new URLSearchParams(location.search).get("try");if(t==="sandwich")location.replace("/sandwich");else if(t==="create")location.replace("/create")}</script>
+<script>/* temporary test link: /?try=sandwich opens the 3D sandwich level; remove later. /?try=create opens create-your-own. /?try=spoon starts the game at the egg-and-spoon level, /?try=pancake at the pancake level (both handled by the engine below). */{const t=new URLSearchParams(location.search).get("try");if(t==="sandwich")location.replace("/sandwich");else if(t==="create")location.replace("/create")}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title data-brand-title>Captchapocalypse: prove you're human</title>
@@ -370,6 +370,17 @@ const L=[
   state.cmd=id=>{const f=$('pf');if(f&&f.contentWindow)f.contentWindow.postMessage({spCmd:id},location.origin)}},
  /* the egg's state lives in the iframe: ask it to check; it answers with done (then pass) or a reply */
  c(){if(state.done)return true;state.cmd('verify');return null}},
+{ id:'pancake',s:'',t:'Flip the pancake checkmark side up.',e:'A robot is holding the pan. It is the arm\'s first day.',
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:1/1;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="kf" src="/pancake" title="Pancake"></iframe></div>`;
+  const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.pk)return;
+   if(e.data.ready){const f=$('kf');if(f)f.classList.add('on');return}
+   if(e.data.done){state.done=1;pass(e.data.say||'Verified.');return}
+   if(e.data.say!=null)say(e.data.say,e.data.c||'bad')};
+  addEventListener('message',on);const shown=setTimeout(()=>{const f=$('kf');if(f)f.classList.add('on')},8000);
+  state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
+  state.cmd=id=>{const f=$('kf');if(f&&f.contentWindow)f.contentWindow.postMessage({pkCmd:id},location.origin)}},
+ /* the pancake's state lives in the iframe: ask it to check; it answers with done (then pass) or a reply */
+ c(){if(state.done)return true;state.cmd('verify');return null}},
 { s:'Stillness check',t:'Press and hold. Do not move.',e:'Robots twitch. Humans are calm, apparently.',noVerify:1,
  r(){bd.innerHTML=`<div class="still" id="st"><div><svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="#d9dce5" stroke-width="10"/><circle id="rg" cx="60" cy="60" r="50" fill="none" stroke="#1a73e8" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/></svg><div id="stt">Press and hold here for 4 seconds</div></div></div>`;
   const st=$('st');let t0=0,p0=null,raf=0;
@@ -541,6 +552,8 @@ $('audio').onclick=()=>state.cmd?state.cmd('audio'):lv<3?say('Audio challenge is
 $('info').onclick=()=>state.cmd?state.cmd('info'):lv<3?say(lv===2?'Type the characters in the image, then click Verify.':'Select each image that contains the object described, then click Verify.','info'):say('Help: we cannot tell you how to be human. That is the whole point.','info');
 /* /?try=spoon: start at the egg-and-spoon level */
 if(new URLSearchParams(location.search).get('try')==='spoon'){const i=L.findIndex(l=>l.id==='spoon');if(i>=0)lv=i}
+/* /?try=pancake: start at the pancake level */
+if(new URLSearchParams(location.search).get('try')==='pancake'){const i=L.findIndex(l=>l.id==='pancake');if(i>=0)lv=i}
 show();
 }
 </script>
