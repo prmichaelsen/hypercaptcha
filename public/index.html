@@ -6,28 +6,18 @@
 <title data-brand-title>Captchapocalypse: prove you're human</title>
 <meta property="og:title" content="Captchapocalypse: prove you're human" data-brand-og>
 <meta property="og:type" content="website">
-<meta name="description" content="Twelve CAPTCHA checks, each one slightly less reasonable than the last.">
-<meta property="og:description" content="Twelve CAPTCHA checks, each one slightly less reasonable than the last.">
+<meta name="description" content="Verify you are human to continue.">
+<meta property="og:description" content="Verify you are human to continue.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:#2440c8;--bg2:#1a2f99;--ink:#fff;--card:light-dark(#fff,#1c1f2b);--cink:light-dark(#1d1f27,#eceef5);--muted:light-dark(#6b7080,#9aa0b4);--line:light-dark(#d9dce5,#353a4d);--head:#1a73e8;--acc:#ffcf33;--bad:#e5484d;--ok:#2fa36b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--bg:#14205f;--bg2:#0e1747}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:radial-gradient(circle at 20% 10%,var(--bg) 0,var(--bg2) 80%) fixed;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-main{max-width:1100px;margin:0 auto;padding:28px 16px 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:40px;align-items:center}
-@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:20px}}
-.brand{font:700 20px Fredoka,sans-serif;color:var(--acc);margin:0 0 6px}
-h1{font:700 clamp(36px,6vw,58px)/1.02 Fredoka,sans-serif;margin:0 0 14px}
-.lede{font-size:17px;max-width:34em;opacity:.9;margin:0 0 22px}
-.meter{background:rgba(255,255,255,.14);border-radius:12px;padding:14px 16px;max-width:420px}
-.meter b{font:700 30px Fredoka,sans-serif;color:var(--acc)}
-.bar{height:10px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:8px}
-.bar i{display:block;height:100%;background:var(--acc);transition:width .6s}
-.steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
-.steps span{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.15);display:grid;place-items:center;font-size:12px;font-weight:700}
-.steps span.d{background:var(--acc);color:#1a2f99}.steps span.c{outline:2px solid var(--acc)}
-.card{background:var(--card);color:var(--cink);border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden}
+body{margin:0;background:light-dark(#f4f5f7,#15171c);color:var(--cink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:452px;margin:0 auto;padding:max(24px,12vh) 16px 48px}
+.pre{font-size:15px;color:var(--muted);margin:0 0 12px}
+.card{background:var(--card);color:var(--cink);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12);border:1px solid var(--line);overflow:hidden}
 .hd{background:var(--head);color:#fff;padding:18px 20px}
 .hd small{display:block;font-size:14px;opacity:.9}
 .hd strong{display:block;font-size:22px;line-height:1.2;margin-top:2px}
@@ -77,23 +67,12 @@ canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border
 @keyframes peek{0%,70%{transform:translate(0,0)}85%,100%{transform:translate(-26px,-6px)}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .shake{animation:shake .25s 2}
-footer{grid-column:1/-1;font-size:13px;opacity:.7}
 @media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <section>
-    <p class="brand" data-brand>Captchapocalypse</p>
-    <h1>Prove you're human.</h1>
-    <p class="lede">Twelve checks stand between you and the website. Each one is slightly less reasonable than the last. Most people give up around the bees.</p>
-    <div class="meter">
-      <div>Our confidence that you are human</div>
-      <b id="conf">92%</b>
-      <div class="bar"><i id="confbar" style="width:92%"></i></div>
-      <div class="steps" id="steps"></div>
-    </div>
-  </section>
+  <p class="pre">Verify you are human to continue.</p>
   <section class="card" id="card">
     <div class="hd" id="hd"></div>
     <div class="bd" id="bd"></div>
@@ -106,7 +85,6 @@ footer{grid-column:1/-1;font-size:13px;opacity:.7}
       <button class="vb" id="verify">VERIFY</button>
     </div>
   </section>
-  <footer>A parody. No data leaves this page, and no robots were harmed. One bee was mildly inconvenienced.</footer>
 </main>
 <script>
 {
@@ -156,11 +134,11 @@ function tiles(list,{multi=true}={}){
 
 /* ---------- levels ---------- */
 const L=[
-{ /* 1 */ s:'Before we begin',t:'Confirm you are not a robot',e:'This is the normal one. Enjoy it.',noVerify:1,
+{ /* 1 */ s:'',t:'Confirm you are not a robot',e:'',noVerify:1,bare:1,
  r(){bd.innerHTML=`<div class="ck"><button class="box" id="c1" aria-label="I'm not a robot"></button><span>I'm not a robot</span></div>`;
   $('c1').onclick=()=>{const b=$('c1');b.outerHTML='<div class="spin" id="c1"></div>';
    setTimeout(()=>{$('c1').outerHTML=`<div class="box" style="border-color:var(--ok)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2fa36b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>`;
-    say('Suspiciously smooth click. A few more checks.','info');setTimeout(next,1400)},1300)}}},
+    setTimeout(next,900)},1300)}}},
 { /* 2 */ s:'Select all images with',t:'traffic lights',e:'If there are none, click verify.',
  k:['tree','light','car','tomato','hydrant','lightg','crow','light','car'],
  r(){tiles(this.k)},
@@ -169,7 +147,7 @@ const L=[
   if(want.every(i=>s.has(i))&&s.size===3)return true;
   if(s.has(6))return 'That crow is standing on a wire. It is not a traffic light, though it does stop traffic emotionally.';
   return 'Please try again. Some traffic lights remain unselected, or some selected things are not lights.'}},
-{ /* 3 */ s:'Type the characters you see',t:'Case sensitive. Spirit sensitive.',e:'',
+{ /* 3 */ s:'',t:'Type the characters you see',e:'',
  r(){bd.innerHTML=`<div class="stage" style="background:#eef0e6;padding:10px">${svg(`<defs><filter id="w"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></defs>
   <g filter="url(#w)"><text x="20" y="72" font-family="Georgia,serif" font-size="46" font-style="italic" fill="#333" transform="rotate(-4 120 60)">fl<tspan fill="#2a5db0" dy="-6">u</tspan><tspan dy="8">mp</tspan>h</text>
   <path d="M8 60q60-30 120 4t110-10" stroke="#333" stroke-width="2.5" fill="none"/></g>`,'0 0 250 110')}</div>
@@ -178,7 +156,7 @@ const L=[
   if(v==='flumph')return true;
   if(!v)return 'You typed nothing. Bold, but no.';
   return `"${v.slice(0,20)}" is incorrect. Three of our four test pigeons got this one.`}},
-{ /* 4 */ s:'Check the box',t:'It is just a box',e:'The box is a little shy.',noVerify:1,
+{ /* 4 */ s:'',t:'Confirm you are not a robot',e:'',noVerify:1,
  r(){state.d=0;bd.innerHTML=`<div class="arena" id="ar"><div class="runner" id="ru" style="left:30%;top:42%"><button class="box" id="c4" aria-label="I'm not a robot"></button><span>I'm not a robot</span></div></div>`;
   const ru=$('ru'),ar=$('ar'),lines=['nope','not today','too slow','I saw that','almost','ok fine'];
   const dodge=e=>{if(state.d>=6)return false;
@@ -190,7 +168,7 @@ const L=[
   $('c4').onclick=()=>{if(state.d<6)return;
    $('c4').innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2fa36b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
    say('The box is tired. You win this round.','ok');setTimeout(next,1300)}}},
-{ /* 5 */ s:'Select all images of',t:'bread',e:'Only bread. We will know.',
+{ /* 5 */ s:'Select all images of',t:'bread',e:'',
  k:['loaf','cat','brick','baguette','sponge','toast','bagel','pillow','loaf'],
  r(){tiles(this.k)},
  c(){const s=state.sel,want=[0,3,5,6,8];
@@ -227,7 +205,7 @@ const L=[
  c(){const n=+$('n8').value;
   if(n===7)return true;if(n===6)return 'You missed Doug. Doug lives behind the flower.';
   return 'Incorrect. The bees have been informed.'}},
-{ /* 9 */ s:'Hold the button for exactly',t:'3 seconds',e:'No timer. Humans can feel time.',noVerify:1,
+{ /* 9 */ s:'Hold the button for exactly',t:'3 seconds',e:'',noVerify:1,
  r(){bd.innerHTML=`<button class="hold" id="h9">Hold me</button><p style="font-size:14px;color:var(--muted);margin:10px 0 0">Within a tenth and a half of a second either way.</p>`;
   const h=$('h9');let t0=0;
   h.addEventListener('pointerdown',e=>{t0=performance.now();h.classList.add('down');h.textContent='Holding...';h.setPointerCapture(e.pointerId)});
@@ -235,7 +213,7 @@ const L=[
    if(Math.abs(s-3)<=.15){say(`${s.toFixed(2)} seconds. You have a clock inside you. Good.`,'ok');setTimeout(next,1400)}
    else say(s<3?`${s.toFixed(2)} seconds. Too short. Robots are impatient.`:`${s.toFixed(2)} seconds. Too long. Were you asleep? Sloths do that.`)};
   h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)}},
-{ /* 10 */ s:'Draw a',t:'perfect circle',e:'Not too perfect.',
+{ /* 10 */ s:'Draw a',t:'perfect circle',e:'',
  r(){bd.innerHTML=`<canvas id="cv" width="600" height="500" aria-label="Drawing area"></canvas>`;
   const cv=$('cv'),x=cv.getContext('2d');state.p=[];let dn=false;
   const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
@@ -254,7 +232,7 @@ const L=[
   if(sc>=97)return `${sc}% circle. Too perfect. Only robots draw like that.`;
   if(sc<70)return `${sc}% circle. That is a potato.`;
   return true}},
-{ /* 11 */ s:'In your own words',t:'Describe the smell of the colour blue',e:'Our model will judge your humanity.',
+{ /* 11 */ s:'In your own words',t:'Describe the smell of the colour blue',e:'',
  r(){bd.innerHTML=`<label for="t11" style="font-size:14px;color:var(--muted)">Your answer</label><textarea id="t11" placeholder="It smells like..."></textarea><div class="log" id="lg"></div>`},
  c(){const v=$('t11').value.trim();
   if(v.length<12)return 'Too short. Humans always ramble about this.';
@@ -265,21 +243,19 @@ const L=[
   steps.forEach((s,i)=>setTimeout(()=>{lg.insertAdjacentHTML('beforeend',`<div>${s}</div>`);
    if(i===steps.length-1){state.busy=0;vb.disabled=false;say('Accepted. Your nose has been logged.','ok');setTimeout(next,1300)}},i*700));
   return null}},
-{ /* 12 */ s:'Final check. Select all squares containing',t:'yourself',e:'Take your time.',
+{ /* 12 */ s:'Select all squares containing',t:'yourself',e:'',
  k:['#7aa7e8','#e8a33b','#9b7bd0','#4db05f','#e5484d','#8a8f98','#f2d14c','#5fc4c4','#d79b4f'],
  r(){tiles(this.k.map(c=>()=>A.bot(c)))},
  c(){if(!state.sel.size)return 'You must be somewhere in here.';return true}}
 ];
 
 /* ---------- engine ---------- */
-const steps=$('steps');
-function paintSteps(){steps.innerHTML=L.map((_,i)=>`<span class="${i<lv?'d':i===lv?'c':''}">${i+1}</span>`).join('');
- const c=Math.max(3,92-lv*8+(lv>8?-6:0));$('conf').textContent=c+'%';$('confbar').style.width=c+'%'}
 function show(){const l=L[lv];state={};
- hd.innerHTML=`<small>Challenge ${lv+1} of ${L.length}. ${l.s}</small><strong>${l.t}</strong>${l.e?`<em>${l.e}</em>`:''}`;
- msg.textContent='';msg.className='msg';vb.style.visibility=l.noVerify?'hidden':'visible';vb.disabled=false;l.r();paintSteps()}
+ hd.style.display=l.bare?'none':'';document.querySelector('.ft').style.display=l.bare?'none':'';bd.style.minHeight=l.bare?'0':'';msg.style.display=l.bare?'none':'';
+ hd.innerHTML=`${l.s?`<small>${l.s}</small>`:''}<strong>${l.t}</strong>${l.e?`<em>${l.e}</em>`:''}`;
+ msg.textContent='';msg.className='msg';vb.style.visibility=l.noVerify?'hidden':'visible';vb.disabled=false;l.r()}
 function next(){lv++;if(lv>=L.length)return end();show()}
-function end(){paintSteps();$('conf').textContent='0.3%';$('confbar').style.width='1%';
+function end(){
  const n=state.sel?state.sel.size:1;
  hd.innerHTML=`<small>Verification complete</small><strong>Result: robot</strong>`;
  bd.innerHTML=`<div class="end">${svg(A.bot('#7aa7e8'),'0 0 100 100').replace('<svg','<svg style="width:120px;height:120px;border-radius:50%"')}
