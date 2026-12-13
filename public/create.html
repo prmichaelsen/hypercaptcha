@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @scry.entry
+id: design.absurd-captcha-create-your-own~8a3c9a8b
+kind: design
+summary: >
+  "Create your own CAPTCHA" page for the absurd-captcha site, served at
+  /create (and /?try=create). The player describes a CAPTCHA in a
+  textarea; POST /api/create in src/index.js sends it to Claude Sonnet
+  through the reflecttech gateway, wrapped as <request> data under a
+  system prompt that asks for one self-contained, solvable, clean HTML
+  CAPTCHA card. The page renders the reply in an iframe via srcdoc with
+  sandbox="allow-scripts" only, no-referrer, and an injected CSP meta
+  (default-src 'none', connect-src 'none'). The generated CAPTCHA posts
+  {cyo:'solved'} to the parent, which accepts it only from the iframe's
+  own contentWindow and shows "Verified. You beat your own CAPTCHA."
+  Rate limited to 5 builds per minute per IP with the CREATE_LIMIT
+  Workers Rate Limiting binding. Nothing is stored and there are no
+  share links. Not linked from the game. Also: create your own captcha,
+  CYO, captcha builder, iframe builder, AI-generated captcha, generated
+  HTML, srcdoc sandbox, untrusted HTML, content security policy,
+  postMessage solved, /api/create, claude-sonnet-5-5, gateway, rate
+  limit, captchapocalypse, hypercaptcha
+status: active
+weight: 0.5
+tags:
+  - "topic:absurd-captchas"
+  - "absurd-captchas"
+  - "feature:create-your-own"
+  - "create-your-own"
+  - "scope:product"
+  - "product"
+  - "topic:sandboxing"
+  - "sandboxing"
+rationale: >
+  Lets players make and solve their own absurd CAPTCHA from a sentence,
+  which the originator asked to ship live "with actual iframe builder"
+  and "with url param". Generated HTML is untrusted, so the page owns
+  the sandbox, the CSP, and the solved-message origin check rather than
+  trusting the model to follow its prompt.
+applies: >
+  changing the create-your-own CAPTCHA page, editing the /api/create
+  generator prompt, rendering AI-generated HTML in an iframe, tightening
+  the srcdoc sandbox or CSP, changing the create rate limit, linking
+  create-your-own from the game, adding share links for generated
+  CAPTCHAs
+seeded_questions:
+  - "How does create your own CAPTCHA work?"
+  - "How is the generated CAPTCHA HTML sandboxed?"
+  - "What system prompt does /api/create use?"
+  - "How does a generated CAPTCHA report that it was solved?"
+  - "How is /api/create rate limited?"
+  - "create your own captcha iframe srcdoc sandbox"
+  - "captchapocalypse /create page"
+  - "cyo solved postMessage"
+@scry.entry.end -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title data-brand-title>Captchapocalypse: prove you're human</title>
+<meta property="og:title" content="Captchapocalypse: prove you're human" data-brand-og>
+<meta property="og:type" content="website">
+<meta name="description" content="Create your own CAPTCHA.">
+<meta property="og:description" content="Create your own CAPTCHA.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--card:light-dark(#fff,#1c1f2b);--cink:light-dark(#1d1f27,#eceef5);--muted:light-dark(#6b7080,#9aa0b4);--line:light-dark(#d9dce5,#353a4d);--head:#1a73e8;--acc:#ffcf33;--bad:#e5484d;--ok:#2fa36b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:light-dark(#f4f5f7,#15171c);color:var(--cink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:452px;margin:0 auto;padding:max(24px,8vh) 16px 48px}
+.pre{font-size:15px;color:var(--muted);margin:0 0 12px}
+.card{background:var(--card);color:var(--cink);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12);border:1px solid var(--line);overflow:hidden}
+.hd{background:var(--head);color:#fff;padding:18px 20px}
+.hd small{display:block;font-size:14px;opacity:.9}
+.hd strong{display:block;font-size:22px;line-height:1.2;margin-top:2px}
+.bd{padding:14px}
+.ft{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:8px 10px}
+.ft .sp{flex:1}
+.vb{background:var(--head);color:#fff;border:0;border-radius:3px;font:700 15px Inter,sans-serif;padding:0 22px;min-height:44px;cursor:pointer;letter-spacing:.03em}
+.vb:disabled{opacity:.6;cursor:default}
+.gb{background:none;color:var(--cink);border:1px solid var(--line)}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.lab{font-size:14px;font-weight:600;display:block;margin:0 0 6px}
+textarea{font:16px Inter,sans-serif;width:100%;padding:12px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--cink);min-height:120px;resize:vertical}
+.count{font-size:13px;color:var(--muted);text-align:right;margin-top:4px}
+.msg{min-height:22px;padding:0 14px 10px;font-size:14px;font-weight:600}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}.msg.info{color:var(--muted)}
+.wait{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:240px;text-align:center}
+.spin{width:40px;height:40px;border:4px solid var(--line);border-top-color:var(--head);border-radius:50%;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.line{font-size:16px;color:var(--muted);min-height:24px;animation:fi .3s}
+@keyframes fi{from{opacity:0;transform:translateY(4px)}}
+.frame{width:100%;max-width:400px;height:560px;max-height:calc(100svh - 120px);min-height:420px;margin:0 auto;display:block;border:1px solid var(--line);border-radius:6px;background:light-dark(#fff,#1c1f2b)}
+.out{padding:14px 0 0}
+.out .row{display:flex;justify-content:center;gap:10px;margin-top:12px}
+.done{text-align:center;font-weight:700;color:var(--ok);min-height:24px;margin-top:10px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <p class="pre">Verify you are human to continue. Then make it harder.</p>
+  <section class="card">
+    <div class="hd"><small>Build a challenge</small><strong>Create your own CAPTCHA</strong></div>
+    <div class="bd" id="form">
+      <label class="lab" for="prompt">Describe your CAPTCHA</label>
+      <textarea id="prompt" maxlength="500" placeholder="Select all the squares that contain regret"></textarea>
+      <div class="count" id="count">0 / 500</div>
+    </div>
+    <div class="bd wait" id="wait" hidden aria-live="polite">
+      <div class="spin" aria-hidden="true"></div>
+      <div class="line" id="line"></div>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="ft">
+      <span class="sp"></span>
+      <button class="vb" id="build">BUILD IT</button>
+    </div>
+  </section>
+  <section class="out" id="out" hidden>
+    <iframe class="frame" id="frame" title="Your CAPTCHA" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+    <div class="done" id="done" role="status"></div>
+    <div class="row"><button class="vb gb" id="again">Build another</button></div>
+  </section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const form=$('form'),wait=$('wait'),line=$('line'),msg=$('msg'),build=$('build'),out=$('out'),frame=$('frame'),done=$('done'),prompt=$('prompt'),count=$('count');
+const LINES=['Consulting the robots.','Teaching the checkbox to lie.','Hiding a traffic light in every square.','Blurring the letters slightly more.','Asking a bus to stand very still.','Calibrating the regret.','Making the VERIFY button nervous.','Rehearsing the word "incorrect".','Checking that it is at least a little unfair.','Almost done. Probably.'];
+const CSP=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
+let timer=0,busy=false,solved=false;
+
+const say=(t,c='bad')=>{msg.textContent=t;msg.className='msg '+c};
+prompt.addEventListener('input',()=>{count.textContent=`${prompt.value.length} / 500`});
+
+// Put the CSP meta first inside <head>, creating <head> (and <html>) if the model left them out.
+function harden(html){
+  if(/<head[\s>]/i.test(html))return html.replace(/<head(\s[^>]*)?>/i,m=>m+CSP);
+  if(/<html[\s>]/i.test(html))return html.replace(/<html(\s[^>]*)?>/i,m=>m+'<head>'+CSP+'</head>');
+  return '<!DOCTYPE html><html><head>'+CSP+'</head><body>'+html+'</body></html>';
+}
+
+function loading(on){
+  busy=on;build.disabled=on;form.hidden=on;wait.hidden=!on;
+  clearInterval(timer);
+  if(on){
+    let i=Math.floor(Math.random()*3);
+    const next=()=>{line.textContent=LINES[i++%LINES.length];line.style.animation='none';void line.offsetWidth;line.style.animation=''};
+    next();timer=setInterval(next,3500);
+  }
+}
+
+async function go(){
+  if(busy)return;
+  const text=prompt.value.trim();
+  if(!text){say('Describe a CAPTCHA first. We cannot build nothing. We tried.');prompt.focus();return}
+  say('');out.hidden=true;done.textContent='';solved=false;frame.removeAttribute('srcdoc');
+  loading(true);
+  let data=null,status=0;
+  try{
+    const r=await fetch('/api/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:text})});
+    status=r.status;
+    try{data=await r.json()}catch{data=null}
+  }catch{status=-1}
+  loading(false);
+  if(status===429){say((data&&data.error)||'Too many CAPTCHAs. Even the robots need a minute.');return}
+  if(!data||!data.html){
+    say(status===-1?'No connection. The robots cannot hear you.':((data&&data.error)||'The robots are not answering. Try again in a minute.'));
+    return;
+  }
+  frame.srcdoc=harden(String(data.html));
+  out.hidden=false;
+  build.textContent='REBUILD';
+  say('Solve it to prove you are human.','info');
+  out.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+build.addEventListener('click',go);
+prompt.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))go()});
+$('again').addEventListener('click',()=>{
+  out.hidden=true;frame.removeAttribute('srcdoc');done.textContent='';say('');build.textContent='BUILD IT';
+  window.scrollTo({top:0,behavior:'smooth'});prompt.focus();
+});
+
+// Only the iframe we rendered may report a win.
+addEventListener('message',e=>{
+  if(e.source!==frame.contentWindow||out.hidden)return;
+  const d=e.data;
+  if(!d||typeof d!=='object'||d.cyo!=='solved'||solved)return;
+  solved=true;
+  done.textContent='Verified. You beat your own CAPTCHA.';
+  say('');
+});
+}
+</script>
+</body>
+</html>
