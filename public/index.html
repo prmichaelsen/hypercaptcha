@@ -143,10 +143,8 @@ const L=[
  k:['tree','light','car','tomato','hydrant','lightg','crow','light','car'],
  r(){tiles(this.k)},
  c(){const want=[1,5,7];const s=state.sel;
-  if(s.has(3))return 'Tile 4 is three tomatoes on a stick. Please be serious.';
   if(want.every(i=>s.has(i))&&s.size===3)return true;
-  if(s.has(6))return 'That crow is standing on a wire. It is not a traffic light, though it does stop traffic emotionally.';
-  return 'Please try again. Some traffic lights remain unselected, or some selected things are not lights.'}},
+  return 'Please try again.'}},
 { /* 3 */ s:'',t:'Type the characters you see',e:'',
  r(){bd.innerHTML=`<div class="stage" style="background:#eef0e6;padding:10px">${svg(`<defs><filter id="w"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></defs>
   <g filter="url(#w)"><text x="20" y="72" font-family="Georgia,serif" font-size="46" font-style="italic" fill="#333" transform="rotate(-4 120 60)">fl<tspan fill="#2a5db0" dy="-6">u</tspan><tspan dy="8">mp</tspan>h</text>
@@ -154,8 +152,8 @@ const L=[
   <div style="margin-top:12px"><label for="t3" style="font-size:14px;color:var(--muted)">Characters</label><input id="t3" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`},
  c(){const v=$('t3').value.trim().toLowerCase();
   if(v==='flumph')return true;
-  if(!v)return 'You typed nothing. Bold, but no.';
-  return `"${v.slice(0,20)}" is incorrect. Three of our four test pigeons got this one.`}},
+  if(!v)return 'Please type the characters.';
+  return 'Please try again.'}},
 { /* 4 */ s:'',t:'Confirm you are not a robot',e:'',noVerify:1,
  r(){state.d=0;bd.innerHTML=`<div class="arena" id="ar"><div class="runner" id="ru" style="left:30%;top:42%"><button class="box" id="c4" aria-label="I'm not a robot"></button><span>I'm not a robot</span></div></div>`;
   const ru=$('ru'),ar=$('ar'),lines=['nope','not today','too slow','I saw that','almost','ok fine'];
@@ -264,10 +262,10 @@ function end(){
  document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}">Click here if you are not redirected.</a></p><hr>`;
  setTimeout(()=>location.replace(other),3000)}
 vb.onclick=()=>{const r=L[lv].c?L[lv].c():true;if(r===null)return;
- if(r===true){say(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5],'ok');vb.disabled=true;setTimeout(next,900)}else say(r)};
-$('reload').onclick=()=>{show();say('New challenge loaded. It is the same challenge.','info')};
-$('audio').onclick=()=>say(['Audio challenge: please hum the traffic light.','Audio challenge: whisper the word "bread" until it stops sounding real.','Audio challenge: the sloth will now say the answer. Please wait four to six business days.'][lv%3],'info');
-$('info').onclick=()=>say('Help: we cannot tell you how to be human. That is the whole point.','info');
+ if(r===true){if(lv<3){vb.disabled=true;setTimeout(next,300);return}say(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5],'ok');vb.disabled=true;setTimeout(next,900)}else say(r)};
+$('reload').onclick=()=>{show();if(lv<3)return;say('New challenge loaded. It is the same challenge.','info')};
+$('audio').onclick=()=>lv<3?say('Audio challenge is not available.','info'):say(['Audio challenge: please hum the traffic light.','Audio challenge: whisper the word "bread" until it stops sounding real.','Audio challenge: the sloth will now say the answer. Please wait four to six business days.'][lv%3],'info');
+$('info').onclick=()=>lv<3?say(lv===2?'Type the characters in the image, then click Verify.':'Select each image that contains the object described, then click Verify.','info'):say('Help: we cannot tell you how to be human. That is the whole point.','info');
 show();
 }
 </script>
