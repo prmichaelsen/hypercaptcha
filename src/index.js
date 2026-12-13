@@ -16,7 +16,7 @@ async function judgeSmell(request, env) {
   if (!answer) return Response.json({ pass: false, verdict: 'Please describe a smell.' });
   try {
     const r = await fetch('https://gateway.reflecttech.ai/v1/messages', {
-      method: 'POST',
+      method: 'POST', signal: AbortSignal.timeout(8000),
       headers: { 'content-type': 'application/json', authorization: `Bearer ${env.GATEWAY_TOKEN}`, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: 'claude-haiku-5-5', max_tokens: 300, system: SMELL_PROMPT,
@@ -29,9 +29,9 @@ async function judgeSmell(request, env) {
     const j = JSON.parse(m ? m[0] : text);
     return Response.json({ pass: j.pass === true, verdict: String(j.verdict || '').slice(0, 160) });
   } catch (e) {
-    // Never block a player on a gateway failure.
+    // Any failure (429 out of credits, 5xx, timeout, bad JSON) lets the player through. Never block the game on Haiku.
     console.log('smell judge failed', String(e));
-    return Response.json({ pass: true, verdict: 'Accepted. Your nose has been logged.', fallback: true });
+    return Response.json({ pass: true, verdict: "Our nose expert is out today. You know what, we'll give it to you.", fallback: true });
   }
 }
 

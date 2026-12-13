@@ -285,8 +285,8 @@ const L=[
   if(!v)return 'Please describe a smell.';
   if(state.busy)return null;state.busy=1;vb.disabled=true;
   const lg=$('lg');lg.innerHTML='<div>Consulting a nose...</div>';
-  fetch('/api/smell',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({answer:v})})
-   .then(r=>r.json()).catch(()=>({pass:true,verdict:'Accepted. Your nose has been logged.'}))
+  fetch('/api/smell',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({answer:v}),signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined})
+   .then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>typeof j.pass==='boolean'?j:Promise.reject()).catch(()=>({pass:true,verdict:"Our nose expert is out today. You know what, we'll give it to you."}))
    .then(j=>{state.busy=0;lg.innerHTML='';
     if(j.pass){say(j.verdict||'Accepted.','ok');setTimeout(next,1600)}else{vb.disabled=false;say(j.verdict||'That is not what blue smells like.')}});
   return null}},
