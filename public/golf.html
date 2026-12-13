@@ -496,7 +496,7 @@ const flag=new THREE.Group();let flagCloth;
 {
   const trunkM=new THREE.MeshStandardMaterial({color:'#6b4a2f',roughness:0.9});
   const leafM=[new THREE.MeshStandardMaterial({color:'#3f8f3f',roughness:0.9,flatShading:true}),new THREE.MeshStandardMaterial({color:'#5aa848',roughness:0.9,flatShading:true})];
-  const spots=[[-3.4,-5.5,1.2],[3.2,-6,1.4],[-4.2,0,1],[4.4,1.5,1.1],[-3,3.8,.8],[3.6,-2.6,.9],[0,-8,1.5],[-6,-4,1.3],[6.5,-4.5,1.3]];
+  const spots=[[-3.4,-5.5,1.2],[3.2,-6,1.4],[-4.2,0,1],[5.8,1.5,1.1],[-3,3.8,.8],[-3.6,-2.6,.9],[0,-8,1.5],[-6,-4,1.3],[6.5,-4.5,1.3]];
   spots.forEach(([x,z,s],i)=>{const t=new THREE.Group();const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.12,0.8,8),trunkM);tr.position.y=0.1;
     const a=new THREE.Mesh(new THREE.IcosahedronGeometry(0.6,1),leafM[i%2]);a.position.y=0.95;const b=new THREE.Mesh(new THREE.IcosahedronGeometry(0.42,1),leafM[(i+1)%2]);b.position.set(0.25,1.35,0.1);
     t.add(tr,a,b);t.scale.setScalar(s);t.position.set(x,-0.3,z);t.rotation.y=i;shadowy(t);scene.add(t)});
@@ -514,7 +514,7 @@ const flag=new THREE.Group();let flagCloth;
   const bk=new THREE.Mesh(new THREE.ConeGeometry(0.025,0.1,8),M.black);bk.position.set(0,1.11,0.31);bk.rotation.x=2.0;
   const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.55,6),M.beak);leg.position.y=0.28;
   const leg2=leg.clone();leg2.position.set(0.05,0.38,0.05);leg2.rotation.z=0.9;leg2.scale.y=0.5;
-  fl.add(bd,neck,hd,bk,leg,leg2);fl.position.set(1.75,-0.3,-1.2);fl.rotation.y=-2.3;fl.scale.setScalar(1.3);shadowy(fl);scene.add(fl);
+  fl.add(bd,neck,hd,bk,leg,leg2);fl.position.set(-1.75,-0.3,-1.2);fl.rotation.y=2.3;fl.scale.setScalar(1.3);shadowy(fl);scene.add(fl);
 }
 
 /* ball */
@@ -657,6 +657,8 @@ new ResizeObserver(resize).observe(wrap);resize();
 let visible=true;new IntersectionObserver(es=>{visible=es[0].isIntersecting}).observe(wrap);
 
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpV=new THREE.Vector3(),tmpS=new THREE.Vector3(1,1,1),col=new THREE.Color(),axis=new THREE.Vector3();
+/* follow camera: low and to the right of the ball (scenery on that side is kept clear of its path), so the ramp's rise reads in profile */
+const FOL_OFF=new THREE.Vector3(3.3,1.25,0.25),folT=new THREE.Vector3(TEE.x,0,TEE.z),folLook=new THREE.Vector3(),folV=new THREE.Vector3(),folP=new THREE.Vector3();let fol=0;
 let last=performance.now(),acc=0;
 function frame(now){
   requestAnimationFrame(frame);
@@ -741,11 +743,17 @@ function frame(now){
     confetti.instanceMatrix.needsUpdate=true;
   }
 
-  // camera: gentle drift
+  // camera: gentle drift while aiming; after the putt it swings to a low side view that
+  // follows the ball, so a ball that stalls on the ramp behind the windmill is seen rolling back
   const dr=reduced?0:1;
+  const following=!reduced&&(mode==='roll'||mode==='wait'||mode==='sunk');
+  fol+=((following?1:0)-fol)*Math.min(1,dt*(following?2.2:1.6));
+  const bp=ballMesh.position;folT.x+=(bp.x-folT.x)*Math.min(1,dt*4);folT.z+=(bp.z-folT.z)*Math.min(1,dt*4);
+  const e=fol*fol*(3-2*fol);
   camera.position.set(CAM_POS.x+Math.sin(clock*0.15)*0.35*dr,CAM_POS.y+Math.sin(clock*0.11)*0.12*dr,CAM_POS.z);
-  if(camera.aspect>1.1)camera.position.multiplyScalar(1);
-  camera.lookAt(CAM_LOOK);
+  camera.position.lerp(folP.set(folT.x+FOL_OFF.x,FOL_OFF.y,folT.z+FOL_OFF.z),e);
+  folLook.copy(CAM_LOOK).lerp(folV.set(folT.x*0.3,0.08,folT.z-0.2),e);
+  camera.lookAt(folLook);
 
   renderer.render(scene,camera);
 }
