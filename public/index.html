@@ -437,6 +437,16 @@ const L=[
   state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
   state.cmd=id=>{const f=$('wf');if(f&&f.contentWindow)f.contentWindow.postMessage({wmCmd:id},location.origin)}},
  c(){return state.done?true:state.hits?`Not enough moles. ${state.hits} of 5 whacked.`:'Not enough moles. You have whacked none.'}},
+{ s:'',t:'Merge your cursor into traffic',e:'Your lane is ending. Everyone else already knows.',
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:4/3;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="mf" src="/merge" title="Road"></iframe></div>`;
+  const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.mg)return;
+   if(e.data.ready){const f=$('mf');if(f)f.classList.add('on');return}
+   if(e.data.done){state.done=1;pass(e.data.say||'Verified.');return}
+   if(e.data.say!=null)say(e.data.say,e.data.c||'bad')};
+  addEventListener('message',on);const shown=setTimeout(()=>{const f=$('mf');if(f)f.classList.add('on')},8000);
+  state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
+  state.cmd=id=>{const f=$('mf');if(f&&f.contentWindow)f.contentWindow.postMessage({mgCmd:id},location.origin)}},
+ c(){if(state.done)return true;state.cmd('verify');return null}},
 { s:'Maintenance check',t:'Click the broken bulb',e:'One of these lights does not work.',noVerify:1,
  r(){const n=12,bad=Math.floor(Math.random()*n);const slow=shuffle([...Array(n).keys()].filter(i=>i!==bad)).slice(0,3);const w=360,gap=w/(n+1);
   const bulbs=Array.from({length:n},(_,i)=>{const x=gap*(i+1),y=40+Math.sin(i/(n-1)*Math.PI)*36;
