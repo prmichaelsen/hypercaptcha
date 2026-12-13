@@ -210,9 +210,9 @@ const L=[
   if(s.has(7))return 'That is a pillow. You were thinking about naps, not bread.';
   return want.every(i=>s.has(i))?true:'Some bread went unselected. The bread noticed.'}},
 { /* 6 */ s:'Rotate the animal until it is',t:'upright',e:'Use the slider.',
- r(){state.a=90;bd.innerHTML=`<div class="stage" style="width:min(240px,100%);margin:0 auto;aspect-ratio:1;border-radius:50%"><div id="rot" style="width:100%;transform:rotate(90deg)">${svg(sloth,'0 0 200 200')}</div></div>
-  <label for="r6" style="display:block;margin-top:12px;font-size:14px;color:var(--muted)">Rotate</label><input id="r6" type="range" min="0" max="359" step="1" value="90">`;
-  $('r6').oninput=e=>{state.a=+e.target.value;$('rot').style.transform=`rotate(${state.a}deg)`}},
+ r(){/* upright sits somewhere mid-track, never at an end of the slider */state.off=360-(80+Math.floor(Math.random()*200));state.a=state.off;bd.innerHTML=`<div class="stage" style="width:min(240px,100%);margin:0 auto;aspect-ratio:1;border-radius:50%"><div id="rot" style="width:100%;transform:rotate(${state.a}deg)">${svg(sloth,'0 0 200 200')}</div></div>
+  <label for="r6" style="display:block;margin-top:12px;font-size:14px;color:var(--muted)">Rotate</label><input id="r6" type="range" min="0" max="359" step="1" value="0">`;
+  $('r6').oninput=e=>{state.a=(+e.target.value+state.off)%360;$('rot').style.transform=`rotate(${state.a}deg)`}},
  c(){const a=state.a,off=Math.min(a,360-a);
   if(off<=6)return true;
   if(Math.abs(a-180)<=20)return 'You turned the sloth head-up. The sloth has lived its whole life upside down and considers this offensive.';
