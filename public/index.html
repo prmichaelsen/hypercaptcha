@@ -451,13 +451,22 @@ function show(){const l=L[lv];if(state.cleanup)state.cleanup();state={};
  msg.textContent='';msg.className='msg';vb.style.visibility=l.noVerify?'hidden':'visible';vb.disabled=false;l.r()}
 function next(){lv++;if(lv>=L.length)return end();show()}
 function end(){
- const other=location.hostname.includes('hypercaptcha')?'https://captchapocalypse.com/':'https://hypercaptcha.com/';
+ const host=location.hostname.replace(/^www\./,'');
+ const other=host.includes('hypercaptcha')?'https://captchapocalypse.com/':'https://hypercaptcha.com/';
  document.querySelectorAll('style,link[rel=stylesheet]').forEach(e=>e.remove());
- document.documentElement.style.colorScheme='light';
- document.title='301 Moved Permanently';
- document.body.setAttribute('style','margin:8px;background:#fff;color:#000;font:16px "Times New Roman",Times,serif');
- document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}">Click here if you are not redirected.</a></p><hr>`;
- setTimeout(()=>location.replace(other),3000)}
+ /* 1: a plain "you passed, loading the site" screen */
+ document.body.setAttribute('style','margin:0;background:light-dark(#fff,#1d1d1d);color:light-dark(#313131,#d9d9d9);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif');
+ document.body.innerHTML=`<div style="max-width:680px;margin:0 auto;padding:max(48px,14vh) 20px">
+  <h1 style="font-size:clamp(28px,6vw,40px);font-weight:500;margin:0 0 8px">${host}</h1>
+  <p style="margin:0 0 28px;font-size:18px">Verification successful</p>
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:28px"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2fa36b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><span>Success!</span></div>
+  <p style="margin:0">Waiting for ${host} to respond...</p></div>`;
+ /* 2: then the fake 301, which does not redirect on its own: they have to click */
+ setTimeout(()=>{
+  document.documentElement.style.colorScheme='light';
+  document.title='301 Moved Permanently';
+  document.body.setAttribute('style','margin:8px;background:#fff;color:#000;font:16px "Times New Roman",Times,serif');
+  document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}">Click here if you are not redirected.</a></p><hr>`},2200)}
 vb.onclick=()=>{const r=L[lv].c?L[lv].c():true;if(r===null)return;
  if(r===true){if(lv<3){vb.disabled=true;setTimeout(next,300);return}say(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5],'ok');vb.disabled=true;setTimeout(next,900)}else{say(r);const f=bd.querySelector(TYPED);if(f)f.focus()}};
 /* keep the keyboard up: tapping verify must not take focus from a typed answer */
