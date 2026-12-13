@@ -276,7 +276,7 @@ let missI=0;const pick=a=>a[Math.floor(Math.random()*a.length)];
 const wrap=$('golf'),canvas=$('cv');
 let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}
-catch(e){$('cover').textContent='Your browser cannot render golf. That is very robotic of it.';throw e}
+catch(e){$('cover').textContent='Your browser cannot render golf. That is very robotic of it.';tell({ready:1});throw e}
 const small=Math.min(screen.width,screen.height)<700;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
@@ -749,7 +749,7 @@ function frame(now){
 
   renderer.render(scene,camera);
 }
-requestAnimationFrame(t=>{last=t;$('cover').remove();frame(t)});
+requestAnimationFrame(t=>{last=t;$('cover').remove();frame(t);requestAnimationFrame(()=>tell({ready:1}))});
 
 </script>
 </body>
