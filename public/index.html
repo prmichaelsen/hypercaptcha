@@ -73,6 +73,38 @@ canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border
 .keys button{min-height:64px;border:1px solid var(--line);border-radius:6px;background:light-dark(#fff,#262a39);color:var(--cink);font:700 22px Fredoka,sans-serif;cursor:pointer;box-shadow:0 3px 0 var(--line)}
 .keys button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
 .keys button:disabled{opacity:.5;cursor:default}
+
+.lab{font-size:14px;color:var(--muted);display:block;margin:10px 0 4px}
+.vgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vgrid button{min-height:64px;border:0;border-radius:3px;background:var(--head);color:#fff;font:700 15px Inter,sans-serif;letter-spacing:.03em;cursor:pointer}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pair>div{position:relative;border-radius:4px;overflow:hidden}
+.pair svg{display:block;width:100%;height:auto}
+.mark{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid var(--bad);border-radius:50%;pointer-events:none}
+.still{height:240px;border:2px dashed var(--line);border-radius:8px;display:grid;place-items:center;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;padding:12px}
+.ring{width:110px;height:110px}
+.typed{font:700 28px/1.2 Fredoka,sans-serif;letter-spacing:.2em;text-align:center;min-height:44px;border-bottom:2px solid var(--line);margin-bottom:10px}
+.kb{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.kb button{min-height:44px;border:1px solid var(--line);border-radius:4px;background:light-dark(#f4f5f8,#262a39);color:var(--cink);font:600 16px Inter,sans-serif;cursor:pointer}
+.tos{height:min(52vh,380px);overflow-y:auto;border:1px solid var(--line);border-radius:4px;padding:12px 14px;font-size:14px;line-height:1.55;background:light-dark(#fafafa,#232737)}
+.tos h3{font-size:15px;margin:0 0 8px}
+.tos ol{margin:0;padding-left:22px}.tos li{margin-bottom:8px}
+.tos:focus-visible,.ckrow:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ckrow{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:16px;min-height:44px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.tbox{width:26px;height:26px;border:2px solid #9aa0ae;border-radius:3px;background:var(--card);display:grid;place-items:center;flex:none}
+.tbox.on{background:var(--head);border-color:var(--head)}
+@keyframes blink{0%,45%{fill:#ffe14d;filter:drop-shadow(0 0 6px #ffe14d)}55%,100%{fill:#5a5340;filter:none}}
+@keyframes blinkslow{0%,93%{fill:#5a5340;filter:none}95%,98%{fill:#ffe14d;filter:drop-shadow(0 0 6px #ffe14d)}100%{fill:#5a5340;filter:none}}
+.moodw{text-align:center;font:700 22px Fredoka,sans-serif;margin-top:6px;min-height:30px}
+.pond{position:relative;height:280px;border-radius:6px;overflow:hidden;background:linear-gradient(#bfe6ff,#e8f6ff)}
+.bub{position:absolute;border:0;padding:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 32% 30%,#fff 0 12%,rgba(160,215,255,.55) 13% 60%,rgba(120,190,255,.35) 61%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.8);animation:bob var(--d) ease-in-out infinite alternate}
+@keyframes bob{to{transform:translate(var(--x),var(--y))}}
+.bub.pop{animation:popx .2s forwards;pointer-events:none}
+@keyframes popx{to{transform:scale(1.6);opacity:0}}
+.vows{text-align:center;padding:14px 4px}
+.vows p{font:600 19px/1.4 Georgia,serif;margin:6px 0 18px}
+.vows .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.ghost{background:none;color:var(--cink);border:1px solid var(--line)}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .shake{animation:shake .25s 2}
 @media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
@@ -121,6 +153,12 @@ const A={
  pillow:`${sky('#e8eff5')}<path d="M16 34q34-10 68 0q6 18 0 36q-34 10-68 0q-6-18 0-36z" fill="#fff" stroke="#c9cfd8" stroke-width="2"/>`,
  bot:(c)=>`${sky('#e8eff5')}<rect x="48" y="10" width="4" height="12" fill="#555"/><circle cx="50" cy="10" r="4" fill="#e5484d"/><rect x="26" y="22" width="48" height="38" rx="8" fill="${c}"/><circle cx="40" cy="40" r="6" fill="#fff"/><circle cx="60" cy="40" r="6" fill="#fff"/><circle cx="40" cy="40" r="2.5" fill="#222"/><circle cx="60" cy="40" r="2.5" fill="#222"/><rect x="38" y="50" width="24" height="4" rx="2" fill="#222"/><rect x="30" y="62" width="40" height="30" rx="6" fill="${c}"/>`
 };
+
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pass=(t,delay=1300)=>{say(t,'ok');vb.disabled=true;setTimeout(next,delay)};
+const scene=`<svg viewBox="0 0 160 140" aria-hidden="true"><rect width="160" height="140" fill="#cfe9ff"/><circle cx="130" cy="26" r="13" fill="#ffd34d"/><rect y="100" width="160" height="40" fill="#7cc46b"/>
+<rect x="30" y="62" width="56" height="42" fill="#f2c48d"/><path d="M24 64l34-28 34 28z" fill="#c4553a"/><rect x="50" y="80" width="14" height="24" fill="#7a4e2d"/><rect x="68" y="72" width="12" height="10" fill="#bfe1ff"/>
+<rect x="114" y="74" width="7" height="30" fill="#7a4e2d"/><circle cx="117" cy="66" r="16" fill="#3d9a4f"/><path d="M20 30q8-8 16 0q8-8 16 0" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
 const svg=(s,vb='0 0 100 100')=>`<svg viewBox="${vb}" aria-hidden="true">${s}</svg>`;
 const sloth=`<rect x="0" y="0" width="200" height="200" fill="#cfe9d0"/><rect x="0" y="34" width="200" height="12" rx="6" fill="#7a4e2d"/>
 <path d="M70 46v30M130 46v30" stroke="#8b6b4a" stroke-width="10" stroke-linecap="round"/>
@@ -271,7 +309,130 @@ const L=[
    if(b.dataset.n===note){done=true;stop();$('keys').querySelectorAll('button').forEach(k=>k.disabled=true);$('play').disabled=true;
     say(wrong?`Correct. Took you ${wrong+1} tries, but humans are allowed to be bad at things.`:'Correct, first try. Perfect pitch. Human, or a tuning fork.','ok');setTimeout(next,1600);return}
    const was=playing;stop();note=pick(note);wrong++;if(was)start();
-   say(jabs[(wrong-1)%jabs.length])}}}
+   say(jabs[(wrong-1)%jabs.length])}}},
+{ s:'Before anything else',t:'Click the real VERIFY button',e:'The other buttons are decoys.',noVerify:1,
+ r(){const fakes=[['VERIFLY','That button says VERIFLY. It verifies flies.'],['VEIRFY','VEIRFY. Read it again, slowly.'],['VERІFY','That I was Cyrillic. Classic mistake.'],['VERITY','That one verifies truth. Different department.'],['V E R I F Y','That one was spaced out. Like you, apparently.'],['VERIFY.','The period makes it final. Too final.'],['VERlFY','That was a lowercase L. We are disappointed.'],['VERIFRY','VERIFRY fries things. Please do not.']];
+  const all=shuffle([['VERIFY',null],...fakes]);
+  bd.innerHTML=`<div class="vgrid">${all.map((b,i)=>`<button data-i="${i}">${b[0]}</button>`).join('')}</div>`;
+  bd.querySelectorAll('.vgrid button').forEach(b=>b.onclick=()=>{const f=all[+b.dataset.i];if(!f[1])pass('That was the real one. Lucky.');else say(f[1])})}},
+{ s:'Spot the difference',t:'Click every difference on the right picture',e:'Then click verify.',
+ r(){state.m=0;bd.innerHTML=`<div class="pair"><div>${scene}</div><div id="rt" style="cursor:crosshair">${scene}</div></div><p class="lab" id="cnt">Differences marked: 0</p>`;
+  $('rt').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.insertAdjacentHTML('beforeend',`<span class="mark" style="left:${e.clientX-r.left}px;top:${e.clientY-r.top}px"></span>`);state.m++;$('cnt').textContent='Differences marked: '+state.m}},
+ c(){if(state.m===0)return true;const n=state.m;this.r();return `There are no differences. They are the same picture. You found ${n}.`}},
+{ s:'Stillness check',t:'Press and hold. Do not move.',e:'Robots twitch. Humans are calm, apparently.',noVerify:1,
+ r(){bd.innerHTML=`<div class="still" id="st"><div><svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="#d9dce5" stroke-width="10"/><circle id="rg" cx="60" cy="60" r="50" fill="none" stroke="#1a73e8" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/></svg><div id="stt">Press and hold here for 4 seconds</div></div></div>`;
+  const st=$('st');let t0=0,p0=null,raf=0;
+  const stop=(text)=>{t0=0;cancelAnimationFrame(raf);$('rg').setAttribute('stroke-dashoffset',314);if(text)$('stt').textContent=text};
+  const tick=()=>{if(!t0)return;const f=Math.min(1,(performance.now()-t0)/4000);$('rg').setAttribute('stroke-dashoffset',314*(1-f));if(f>=1){t0=0;$('stt').textContent='Perfectly still.';pass('You held still. Are you okay? Blink twice.')}else raf=requestAnimationFrame(tick)};
+  st.addEventListener('pointerdown',e=>{t0=performance.now();p0=[e.clientX,e.clientY];st.setPointerCapture(e.pointerId);$('stt').textContent='Hold...';tick()});
+  st.addEventListener('pointermove',e=>{if(t0&&Math.hypot(e.clientX-p0[0],e.clientY-p0[1])>4){stop('You moved. Start again.');say(['You moved. A leaf would have done better.','Twitch detected. Very robotic.','Was that a sneeze?'][Math.floor(Math.random()*3)])}});
+  ['pointerup','pointercancel'].forEach(ev=>st.addEventListener(ev,()=>{if(t0)stop('You let go. Press and hold for 4 seconds.')}))}},
+{ s:'Type the word',t:'HUMAN',e:'Use the on-screen keyboard. It is a little restless.',
+ r(){state.t='';const draw=()=>{const keys=shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
+   bd.innerHTML=`<div class="typed" id="ty">${state.t||'&nbsp;'}</div><div class="kb">${keys.map(k=>`<button data-k="${k}">${k}</button>`).join('')}<button data-k="del" aria-label="Delete">DEL</button></div>`;
+   bd.querySelectorAll('.kb button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;state.t=k==='del'?state.t.slice(0,-1):(state.t+k).slice(0,12);draw()})};draw()},
+ c(){if(state.t==='HUMAN')return true;const t=state.t;state.t='';this.r();return t?`You typed ${t}. Close, in the way a sock is close to a shoe.`:'Type something. Anything. Preferably HUMAN.'}},
+{ s:'Terms of service',t:'Please be sure to read all the terms of service before accepting.',e:'',
+ r(){const filler=[
+  'These Terms govern your use of the Service, including any content, features, checkboxes and adjacent whitespace.',
+  'By accessing the Service you confirm you are at least 13 years of age, or a mature 12.',
+  'The Service is provided "as is" and "as available", and occasionally "as is not available".',
+  'We reserve the right to modify these Terms at any time, for any reason, including boredom.',
+  'You agree not to reverse engineer, decompile, or emotionally manipulate the Service.',
+  'All trademarks, service marks and logos are the property of their respective owners, who are very proud of them.',
+  'You are responsible for maintaining the confidentiality of your password, including from yourself.',
+  'We may collect information about how you scroll, which is frankly none of our business but here we are.',
+  'You grant us a non-exclusive, worldwide, royalty-free licence to the word "hello".',
+  'Any disputes will be resolved by binding arbitration conducted by a panel of three pigeons.',
+  'The Service may contain links to third-party websites. We do not endorse them. We do not endorse anything.',
+  'You agree to use the Service only for lawful purposes and at a reasonable volume.',
+  'We are not liable for indirect, incidental, special, consequential or vaguely disappointing damages.',
+  'Nothing in these Terms creates a partnership, joint venture, or friendship between you and the Service.',
+  'If any provision is found unenforceable, the remaining provisions will continue, a little shaken.',
+  'You acknowledge that the sloth was right.',
+  'The Service is intended for personal, non-commercial use, and for feeling slightly watched.',
+  'We may suspend your access if we believe you are a robot, or if we simply have a feeling.',
+  'Notices to you may be sent by email, by in-app message, or by a strongly worded breeze.',
+  'Our failure to enforce any right is not a waiver of that right. We were just tired.',
+  'You may not assign these Terms without our written consent, which we will lose.',
+  'Section headings are for convenience only and have no legal effect, much like this sentence.',
+  'Gerald is a cat and must be treated as such at all times.',
+  'The Service may be unavailable during scheduled maintenance, unscheduled maintenance, and naps.',
+  'You agree to indemnify us against claims arising from your use of the Service, your opinions, and your hat.',
+  'These Terms are governed by the laws of the jurisdiction in which the checkbox resides.',
+  'Content you submit must not be unlawful, harmful, or about the bees.',
+  'We may use cookies. Not the good kind.',
+  'Any feedback you provide may be used by us without obligation, attribution, or warmth.',
+  'You acknowledge that the internet is a series of tubes and accept the plumbing as found.',
+  'We are not responsible for delays caused by circumstances beyond our control, including Mondays.',
+  'Doug lives behind the flower. Do not disturb Doug.',
+  'You agree that scrolling quickly past these Terms constitutes reading them, legally speaking, in no country.',
+  'The Service does not provide legal, medical, financial, or emotional advice, though it is a good listener.',
+  'All rights not expressly granted are reserved, folded, and kept in a drawer.',
+  'Upon termination, sections that by their nature should survive will survive. They are very resilient.'
+  ];
+  const KEY='<span class="key" id="tkey">Stop scrolling to the bottom. The checkbox only works while this sentence is on your screen.</span>';
+  const tail='These Terms constitute the entire agreement between you and the Service and supersede all prior agreements, understandings and checkboxes.';
+  const half=Math.floor(filler.length/2);
+  const items=[...filler.slice(0,half),'',...filler.slice(half),...filler.slice(0,12).map(s=>'Furthermore, '+s),tail];
+  bd.innerHTML=`<div class="tos" id="tos" tabindex="0" aria-label="Terms of service"><h3>Terms of Being Human, version 4.0.4</h3><ol>${items.map(x=>`<li>${x===''?KEY:x}</li>`).join('')}</ol></div><div class="ckrow" id="tck" role="checkbox" aria-checked="false" tabindex="0"><span class="tbox" id="tbx"></span><span>I have read and agree to the terms of service</span></div>`;
+  state.vis=false;state.on=false;
+  const io=new IntersectionObserver(es=>{for(const e of es)state.vis=e.isIntersecting},{root:$('tos'),threshold:1});io.observe($('tkey'));state.cleanup=()=>io.disconnect();
+  const nags=['Please read all the terms of service before accepting.','Please read all of the terms of service.','The terms. All of them. Read them.','We can tell you have not read the terms.'];let n=0;
+  const toggle=()=>{
+   if(!state.vis){const c=$('tck');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');msg.textContent=nags[Math.min(n++,nags.length-1)];msg.className='msg bad';return}
+   state.on=!state.on;$('tbx').classList.toggle('on',state.on);$('tck').setAttribute('aria-checked',state.on);
+   $('tbx').innerHTML=state.on?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>':'';
+   msg.textContent='';msg.className='msg'};
+  $('tck').onclick=toggle;$('tck').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle()}}},
+ c(){if(!state.on)return 'You have not accepted the terms of service.';pass('You read the terms. Nobody reads the terms. Human, but deeply unusual.');return null}},
+{ s:'Maintenance check',t:'Click the broken bulb',e:'One of these lights does not work.',noVerify:1,
+ r(){const n=12,bad=Math.floor(Math.random()*n);const slow=shuffle([...Array(n).keys()].filter(i=>i!==bad)).slice(0,3);const w=360,gap=w/(n+1);
+  const bulbs=Array.from({length:n},(_,i)=>{const x=gap*(i+1),y=40+Math.sin(i/(n-1)*Math.PI)*36;
+   return `<g transform="translate(${x} ${y})"><line y1="-10" y2="0" stroke="#333" stroke-width="2"/><rect x="-5" y="-2" width="10" height="7" fill="#555"/><ellipse class="bl" data-i="${i}" cy="16" rx="9" ry="13" style="cursor:pointer;${i===bad?'fill:#5a5340':slow.includes(i)?`fill:#5a5340;animation:blinkslow ${7+(i%3)*1.7}s ${(i*1.3)%5}s infinite`:`animation:blink ${0.9+(i%4)*.23}s ${(i*0.17)%1}s infinite`}"/></g>`}).join('');
+  bd.innerHTML=`<div class="stage" style="background:#141a33">${`<svg viewBox="0 0 360 150" aria-label="String of lights"><path d="M0 28 ${Array.from({length:n},(_,i)=>`L${gap*(i+1)} ${30+Math.sin(i/(n-1)*Math.PI)*36}`).join(' ')} L360 28" stroke="#333" stroke-width="2.5" fill="none"/>${bulbs}</svg>`}</div><p class="lab">Watch for a while. Click the one that never lights up.</p>`;
+  bd.querySelectorAll('.bl').forEach(b=>b.onclick=()=>{if(+b.dataset.i===bad)pass('Found it. You are now our electrician.');else{say(['That one works. It is offended. Here is a new string of lights.','That bulb was mid-blink. Rude. New lights.','Not that one. It has a family. Try these instead.'][Math.floor(Math.random()*3)]);this.r()}})}},
+{ s:'Emotional calibration',t:'How does this cloud feel?',e:'There is a correct answer.',
+ r(){const words=['nothing','vaguely hungry','calm','a bit nostalgic','like texting an ex','mildly wistful','existential','overwhelmed','like crying at a bank','one with the sky','too much'];
+  bd.innerHTML=`<div class="stage" style="background:linear-gradient(#7cc0ff,#cfe9ff)"><svg viewBox="0 0 300 130" aria-hidden="true"><g fill="#fff"><circle cx="110" cy="74" r="30"/><circle cx="150" cy="58" r="38"/><circle cx="194" cy="74" r="28"/><rect x="96" y="74" width="114" height="30" rx="15"/></g></svg></div>
+  <label class="lab" for="r9">Feeling</label><input id="r9" type="range" min="0" max="100" value="20"><div class="moodw" id="mw"></div>`;
+  const up=()=>{$('mw').textContent=words[Math.min(10,Math.round(+$('r9').value/10))]};$('r9').oninput=up;up()},
+ c(){const v=+$('r9').value;if(v>=58&&v<=66)return true;
+  return Math.abs(v-62)<15?'Warmer. You are nearly feeling it correctly.':v<62?'Colder. Feel more. Really feel it.':'Colder. That is far too many feelings for one cloud.'}},
+{ s:'Bubble wrap protocol',t:'Pop exactly 10 bubbles',e:'Tap to throw a dart.',
+ r(){cancelAnimationFrame(state.raf);state.n=0;state.fly=false;state.cleanup=()=>cancelAnimationFrame(state.raf);
+  const B=Array.from({length:20},()=>{const s=26+Math.random()*18;return{s,l:Math.random()*86,t:Math.random()*66,x:(Math.random()*50-25)+'px',y:(Math.random()*40-20)+'px',d:(2+Math.random()*2.5)+'s'}});
+  const dart=`<svg width="40" height="14" viewBox="0 0 40 14" aria-hidden="true"><path d="M2 7h28" stroke="#5a3a1a" stroke-width="2.5"/><path d="M2 7 0 2h7l3 5-3 5H0z" fill="#e5484d"/><path d="M30 4.5h4l5 2.5-5 2.5h-4z" fill="#9aa0ae"/></svg>`;
+  bd.innerHTML=`<div class="pond" id="pd" style="height:300px;cursor:crosshair;touch-action:manipulation">${B.map(b=>`<span class="bub" style="width:${b.s}px;height:${b.s}px;left:${b.l}%;top:${b.t}%;--x:${b.x};--y:${b.y};--d:${b.d}"></span>`).join('')}
+   <div id="dt" style="position:absolute;left:0;top:0;width:40px;height:14px;transform-origin:39px 7px;pointer-events:none">${dart}</div></div>`;
+  const pd=$('pd'),dt=$('dt');
+  const place=(x,y,a)=>{dt.style.transform=`translate(${x-39}px,${y-7}px) rotate(${a}rad)`};
+  const home=()=>{place(pd.clientWidth/2,pd.clientHeight-8,-Math.PI/2)};home();
+  pd.addEventListener('pointerdown',e=>{if(state.fly)return;const r=pd.getBoundingClientRect();
+   const L=[r.width/2,r.height-8],T=[e.clientX-r.left,e.clientY-r.top];let dx=T[0]-L[0],dy=T[1]-L[1];const len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;
+   if(dy>-.05){dy=-.05;}const ang=Math.atan2(dy,dx);let x=L[0],y=L[1],t0=performance.now(),last=t0;state.fly=true;
+   const step=now=>{const dtm=(now-last)/1000;last=now;x+=dx*1500*dtm;y+=dy*1500*dtm;place(x,y,ang);
+    pd.querySelectorAll('.bub:not(.pop)').forEach(b=>{const q=b.getBoundingClientRect(),cx=q.left-r.left+q.width/2,cy=q.top-r.top+q.height/2;
+     if(Math.hypot(x-cx,y-cy)<q.width/2+3){b.classList.add('pop');state.n++}});
+    if(x<-40||x>r.width+40||y<-40){state.fly=false;home();return}
+    state.raf=requestAnimationFrame(step)};
+   state.raf=requestAnimationFrame(step)})},
+ c(){if(state.n===10)return true;this.r();return 'That was not ten. The bubbles have been replaced.'}},
+{ s:'Quick question',t:'How many CAPTCHAs have you completed so far?',e:'',
+ r(){bd.innerHTML=`<div class="stage" style="padding:28px;font:700 46px Fredoka,sans-serif;color:#1d1f27">?</div><label class="lab" for="h13">Number of CAPTCHAs completed</label><input id="h13" type="number" inputmode="numeric" min="0">`},
+ c(){const v=$('h13').value.trim();if(v==='')return 'Humans at least guess.';
+  if(+v===lv)return true;
+  return 'Incorrect.'}},
+{ s:'Final step',t:'One last question',e:'',noVerify:1,
+ r(){bd.innerHTML=`<div class="vows"><svg width="90" height="90" viewBox="0 0 100 100" aria-hidden="true"><rect x="25" y="25" width="50" height="50" rx="6" fill="#fff" stroke="#c1c1c1" stroke-width="4"/><path d="M50 18c-6-10-22-4-16 8l16 12 16-12c6-12-10-18-16-8z" fill="#e5484d"/></svg>
+  <p>Do you take this checkbox to be your lawfully verified checkbox, to click and to hold, in lag and in loading, for as long as your session shall last?</p>
+  <div class="row"><button class="vb" id="ido">I DO</button><button class="vb ghost" id="idont">I do not</button></div></div>`;
+  $('idont').onclick=()=>say('The checkbox has left the chat. It came back. It is waiting.');
+  $('ido').onclick=()=>{hd.innerHTML=`<small>Verification complete</small><strong>You are human. And married.</strong>`;vb.style.visibility='hidden';msg.textContent='';
+   bd.innerHTML=`<div class="end"><svg width="110" height="110" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#ffe14d"/><rect x="30" y="30" width="40" height="40" rx="6" fill="#fff" stroke="#2fa36b" stroke-width="4"/><path d="M38 50l8 8 16-16" stroke="#2fa36b" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h2>You may now click the CAPTCHA.</h2><p>Verified. Also legally bound to a checkbox. We wish you both every happiness.</p>
+    <div class="cert"><b>Certificate of marriage</b><br>Between: you, a human (probably), and: one checkbox, unticked, of good character.<br>Witnessed by: Doug.</div></div>`;
+   setTimeout(next,6000)}}}
 ];
 
 /* ---------- engine ---------- */
@@ -289,7 +450,11 @@ function end(){
  document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}">Click here if you are not redirected.</a></p><hr>`;
  setTimeout(()=>location.replace(other),3000)}
 vb.onclick=()=>{const r=L[lv].c?L[lv].c():true;if(r===null)return;
- if(r===true){if(lv<3){vb.disabled=true;setTimeout(next,300);return}say(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5],'ok');vb.disabled=true;setTimeout(next,900)}else say(r)};
+ if(r===true){if(lv<3){vb.disabled=true;setTimeout(next,300);return}say(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5],'ok');vb.disabled=true;setTimeout(next,900)}else{say(r);const f=bd.querySelector(TYPED);if(f)f.focus()}};
+/* keep the keyboard up: tapping verify must not take focus from a typed answer */
+const TYPED='input[type=text],input[type=number],textarea';
+vb.addEventListener('mousedown',e=>{const a=document.activeElement;if(a&&bd.contains(a)&&a.matches(TYPED))e.preventDefault()});
+bd.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[type=text],input[type=number]')){e.preventDefault();vb.click()}});
 $('reload').onclick=()=>{show();if(lv<3)return;say('New challenge loaded. It is the same challenge.','info')};
 $('audio').onclick=()=>lv<3?say('Audio challenge is not available.','info'):say(['Audio challenge: please hum the traffic light.','Audio challenge: whisper the word "bread" until it stops sounding real.','Audio challenge: the sloth will now say the answer. Please wait four to six business days.'][lv%3],'info');
 $('info').onclick=()=>lv<3?say(lv===2?'Type the characters in the image, then click Verify.':'Select each image that contains the object described, then click Verify.','info'):say('Help: we cannot tell you how to be human. That is the whole point.','info');
