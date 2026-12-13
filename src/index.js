@@ -63,6 +63,38 @@ Keep it clean and friendly. If the request asks for anything hateful, sexual, vi
 
 Reply with only the HTML document, starting with <!DOCTYPE html> and ending with </html>. No commentary, no Markdown fences.`;
 
+// One page per level: /<slug> serves the game, which reads the path and plays
+// that level alone. The slugs match the level ids in public/index.html; the
+// text is the level's goal, used for the link preview.
+const LEVELS = {
+  'confirm': 'Confirm you are not a robot',
+  'traffic-lights': 'Select all images with traffic lights',
+  'type-characters': 'Type the characters you see',
+  'loaves': 'Select all images of loaves',
+  'upright': 'Rotate the animal until it is upright',
+  'count': 'How many CAPTCHAs have you completed so far?',
+  'complete-the-picture': 'Complete the picture',
+  'bees': 'How many bees are in the image?',
+  'hold': 'Hold the button for exactly 3 seconds',
+  'circle': 'Draw a perfect circle',
+  'smell-of-blue': 'Describe the smell of the colour blue',
+  'audio': 'Tap the note you hear',
+  'verify': 'Click the real VERIFY button',
+  'spot-the-difference': 'Click every difference on the right picture',
+  'shards': 'Type the characters you see',
+  'sandwich': 'Sort each card: sandwich or not',
+  'spoon': 'Balance the egg',
+  'stillness': 'Press and hold. Do not move.',
+  'human': 'Type the word HUMAN',
+  'terms': 'Please be sure to read all the terms of service before accepting.',
+  'whack-a-mole': 'Whack 5 moles',
+  'merge': 'Merge your cursor into traffic',
+  'bulb': 'Click the broken bulb',
+  'cloud': 'How does this cloud feel?',
+  'bubble-wrap': 'Pop exactly 10 bubbles',
+  'golf': 'Get a hole-in-one',
+};
+
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 function extractHtml(text) {
@@ -110,19 +142,31 @@ async function createCaptcha(request, env) {
 
 export default {
   async fetch(request, env) {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
     if (request.method === 'POST' && path === '/api/smell') return judgeSmell(request, env);
     if (request.method === 'POST' && path === '/api/create') return createCaptcha(request, env);
-    const res = await env.ASSETS.fetch(request);
+    const slug = path.replace(/^\/+|\/+$/g, '').toLowerCase();
+    const goal = Object.hasOwn(LEVELS, slug) ? LEVELS[slug] : null;
+    const game = () => env.ASSETS.fetch(new Request(new URL('/', url), request));
+    let res = goal ? await game() : await env.ASSETS.fetch(request);
+    // Unknown page paths (no file extension) get the full game, not a 404.
+    if (res.status === 404 && !goal && (request.method === 'GET' || request.method === 'HEAD') && !/\.[a-z0-9]+$/i.test(path)) res = await game();
     const type = res.headers.get('content-type') || '';
     if (!type.includes('text/html')) return res;
-    const host = new URL(request.url).hostname.replace(/^www\./, '');
+    const host = url.hostname.replace(/^www\./, '');
     const brand = BRANDS[host] || 'Captchapocalypse';
-    const title = `${brand}: prove you're human`;
-    return new HTMLRewriter()
+    const title = goal ? `Verify you are human: ${goal}` : `${brand}: prove you're human`;
+    const desc = 'Can you pass this CAPTCHA?';
+    let rw = new HTMLRewriter()
       .on('title[data-brand-title]', { element(e) { e.setInnerContent(title); } })
       .on('meta[data-brand-og]', { element(e) { e.setAttribute('content', title); } })
-      .on('[data-brand]', { element(e) { e.setInnerContent(brand); } })
-      .transform(res);
+      .on('[data-brand]', { element(e) { e.setInnerContent(brand); } });
+    if (goal) {
+      rw = rw.on('meta[property="og:description"], meta[name="twitter:description"]', { element(e) { e.setAttribute('content', desc); } });
+      res = new Response(res.body, res);
+      res.headers.set('cache-control', 'no-cache');
+    }
+    return rw.transform(res);
   },
 };

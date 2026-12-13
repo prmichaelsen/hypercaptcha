@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>/* temporary test link: /?try=sandwich opens the 3D sandwich level; remove later. /?try=create opens create-your-own. /?try=spoon starts the game at the egg-and-spoon level, /?try=sandwichcards at the sandwich-or-not cards (both handled by the engine below). */{const t=new URLSearchParams(location.search).get("try");if(t==="sandwich")location.replace("/sandwich");else if(t==="create")location.replace("/create")}</script>
+<script>/* temporary test link: /?try=sandwich opens the 3D sandwich level; remove later. /?try=create opens create-your-own. Old links /?try=spoon and /?try=sandwichcards now go to the solo level pages /spoon and /sandwich. */{const t=new URLSearchParams(location.search).get("try");const go={sandwich:"/sandwich3d",create:"/create",spoon:"/spoon",sandwichcards:"/sandwich"}[t];if(go)location.replace(go)}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title data-brand-title>Captchapocalypse: prove you're human</title>
@@ -9,6 +9,9 @@
 <meta property="og:type" content="website">
 <meta name="description" content="Verify you are human to continue.">
 <meta property="og:description" content="Verify you are human to continue.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Captchapocalypse: prove you're human" data-brand-og>
+<meta name="twitter:description" content="Verify you are human to continue.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -26,8 +29,14 @@ main{max-width:452px;margin:0 auto;padding:max(24px,12vh) 16px 48px}
 .bd{padding:14px;min-height:300px;position:relative}
 .ft{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);padding:8px 10px}
 .ft .ib{width:44px;height:44px;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;border-radius:6px}
+.ft .ib[hidden]{display:none}
 .ft .ib:hover{background:rgba(127,127,127,.12)}
 .ft .sp{flex:1}
+.ft .rem{font-size:14px;color:var(--muted);white-space:nowrap;margin-right:6px}
+.ft .rem[hidden]{display:none}
+.ft .rem{flex-shrink:0}
+/* narrow phones: tighten the footer while the counter shows so it fits beside VERIFY */
+@media(max-width:420px){.ft:has(.rem:not([hidden])){gap:0;padding:8px 4px}.ft:has(.rem:not([hidden])) .rem{margin-right:8px}.ft:has(.rem:not([hidden])) .vb{padding:0 16px}}
 .vb{background:var(--head);color:#fff;border:0;border-radius:3px;font:700 15px Inter,sans-serif;padding:0 22px;min-height:44px;cursor:pointer;letter-spacing:.03em}
 .vb:focus-visible,.ib:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .msg{min-height:22px;padding:0 14px 10px;font-size:14px;font-weight:600}
@@ -122,6 +131,11 @@ canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border
 .fcb .no{background:var(--card);color:var(--head);border:2px solid var(--head)}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .shake{animation:shake .25s 2}
+.solo{text-align:center;padding:24px 8px}
+.solo h2{font:700 30px Fredoka,sans-serif;margin:0 0 18px}
+.solo .sb{display:flex;flex-direction:column;gap:10px;width:min(300px,100%);margin:0 auto}
+.solo .sb button{font-size:16px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px}
+.solo .sb .ghost{border-radius:3px;font-weight:600;letter-spacing:0}
 @media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
 </style>
 </head>
@@ -136,7 +150,9 @@ canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border
       <button class="ib" id="reload" aria-label="New challenge"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
       <button class="ib" id="audio" aria-label="Audio challenge"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></button>
       <button class="ib" id="info" aria-label="Help"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></button>
+      <button class="ib" id="share" aria-label="Share" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
       <span class="sp"></span>
+      <span class="rem" id="rem" hidden></span>
       <button class="vb" id="verify">VERIFY</button>
     </div>
   </section>
@@ -195,18 +211,18 @@ function tiles(list,{multi=true}={}){
 
 /* ---------- levels ---------- */
 const L=[
-{ /* 1 */ s:'',t:'Confirm you are not a robot',e:'',noVerify:1,bare:1,
+{ /* 1 */ id:'confirm',s:'',t:'Confirm you are not a robot',e:'',noVerify:1,bare:1,
  r(){bd.innerHTML=`<div class="ck"><button class="box" id="c1" aria-label="I'm not a robot"></button><span>I'm not a robot</span></div>`;
   $('c1').onclick=()=>{const b=$('c1');b.outerHTML='<div class="spin" id="c1"></div>';
    setTimeout(()=>{$('c1').outerHTML=`<div class="box" style="border-color:var(--ok)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2fa36b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>`;
     setTimeout(next,900)},1300)}}},
-{ /* 2 */ s:'Select all images with',t:'traffic lights',e:'If there are none, click verify.',
+{ /* 2 */ id:'traffic-lights',s:'Select all images with',t:'traffic lights',e:'If there are none, click verify.',
  k:['tree','light','car','tomato','hydrant','lightg','crow','light','car'],
  r(){tiles(this.k)},
  c(){const want=[1,5,7];const s=state.sel;
   if(want.every(i=>s.has(i))&&s.size===3)return true;
   return 'Please try again.'}},
-{ /* 3 */ s:'',t:'Type the characters you see',e:'',
+{ /* 3 */ id:'type-characters',s:'',t:'Type the characters you see',e:'',
  r(){bd.innerHTML=`<div class="stage" style="background:#eef0e6;padding:10px">${svg(`<defs><filter id="w"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></defs>
   <g filter="url(#w)"><text x="20" y="72" font-family="Georgia,serif" font-size="46" font-style="italic" fill="#333" transform="rotate(-4 120 60)">fl<tspan fill="#2a5db0" dy="-6">u</tspan><tspan dy="8">mp</tspan>h</text>
   <path d="M8 60q60-30 120 4t110-10" stroke="#333" stroke-width="2.5" fill="none"/></g>`,'0 0 250 110')}</div>
@@ -215,7 +231,7 @@ const L=[
   if(v==='flumph')return true;
   if(!v)return 'Please type the characters.';
   return 'Please try again.'}},
-{ /* 5 */ s:'Select all images of',t:'loaves',e:'',
+{ /* 5 */ id:'loaves',s:'Select all images of',t:'loaves',e:'',
  k:['loaf','cat','brick','baguette','sponge','toast','bagel','corgi','loaf'],
  r(){tiles(this.k)},
  c(){const s=state.sel,want=[0,3,5,8];
@@ -225,7 +241,7 @@ const L=[
   if(s.has(6))return 'That is a bagel. Bread, yes. Loaf, no.';
   if(s.has(7))return 'That is a corgi. We understand the confusion.';
   return want.every(i=>s.has(i))?true:'Some loaves went unselected. The loaves noticed.'}},
-{ /* 6 */ s:'Rotate the animal until it is',t:'upright',e:'Use the slider.',
+{ /* 6 */ id:'upright',s:'Rotate the animal until it is',t:'upright',e:'Use the slider.',
  r(){/* the slider turns the sloth along a wavy curve: speed swings between 0.2x and 1.8x, always forward,
    one full slide = three full turns; the first upright point sits a quarter to a third of the way along.
    When the slider stops (45ms with no input) the sloth keeps spinning at the speed it had, and slows
@@ -248,12 +264,12 @@ const L=[
   if(off<=6)return true;
   if(Math.abs(a-180)<=20)return 'You turned the sloth head-up. The sloth has lived its whole life upside down and considers this offensive.';
   return 'The sloth is currently sideways. It does not mind, but we do.'}},
-{ s:'Quick question',t:'How many CAPTCHAs have you completed so far?',e:'',
+{ id:'count',s:'Quick question',t:'How many CAPTCHAs have you completed so far?',e:'',
  r(){bd.innerHTML=`<div class="stage" style="padding:28px;font:700 46px Fredoka,sans-serif;color:#1d1f27">?</div><label class="lab" for="h13">Number of CAPTCHAs completed</label><input id="h13" type="number" inputmode="numeric" min="0">`},
  c(){const v=$('h13').value.trim();if(v==='')return 'Humans at least guess.';
-  if(+v===lv)return true;
+  if(+v===(SOLO?solved().filter(x=>x!=='count').length:lv)||SOLO&&+v===0)return true;
   return 'Incorrect.'}},
-{ /* 7 */ s:'',t:'Complete the picture',e:'Drag the piece to fit.',
+{ /* 7 */ id:'complete-the-picture',s:'',t:'Complete the picture',e:'Drag the piece to fit.',
  r(){bd.innerHTML=`<svg id="pic" viewBox="0 0 300 180" aria-label="Picture of a mountain with a missing piece" style="display:block;width:100%;height:auto;border-radius:4px;touch-action:none;user-select:none;-webkit-user-select:none">
   <rect width="300" height="180" fill="#6fb3f2"/><circle cx="258" cy="34" r="14" fill="#ffe27a"/>
   <path d="M0 150 L40 120 L90 70 L130 105 L175 55 L230 110 L270 90 L300 115 L300 180 L0 180Z" fill="#6b7d8f"/>
@@ -275,7 +291,7 @@ const L=[
   for(let i=0;i<=8;i++)if(y+S>ridge(x+S*i/8)-1)return fail();
   const cx=Math.max(x,Math.min(258,x+S)),cy=Math.max(y,Math.min(34,y+S));if(Math.hypot(cx-258,cy-34)<14)return fail();
   state.done=1;$('tr7').setAttribute('stroke','none');$('slot7').style.opacity=0;$('tile7').style.cursor='default';return true}},
-{ /* 8 */ s:'How many',t:'bees',e:'are in the image? Count all bees.',
+{ /* 8 */ id:'bees',s:'How many',t:'bees',e:'are in the image? Count all bees.',
  r(){const B=[[60,50,'b1','3.1s'],[230,40,'b2','2.6s'],[120,140,'b3','3.7s'],[250,150,'b4','2.9s'],[40,150,'b5','3.3s'],[180,95,'b6','2.4s']];
   bd.innerHTML=`<div class="stage">${svg(`<rect width="300" height="200" fill="#d8f0d0"/>
    ${B.map(([x,y,a,d])=>`<g transform="translate(${x} ${y})"><g class="bee" style="--a:${a};--d:${d}">${bee}</g></g>`).join('')}
@@ -285,7 +301,7 @@ const L=[
  c(){const n=+$('n8').value;
   if(n===7)return true;if(n===6)return 'You missed Doug. Doug lives behind the flower.';
   return 'Incorrect. The bees have been informed.'}},
-{ /* 9 */ s:'Hold the button for exactly',t:'3 seconds',e:'',noVerify:1,
+{ /* 9 */ id:'hold',s:'Hold the button for exactly',t:'3 seconds',e:'',noVerify:1,
  r(){bd.innerHTML=`<button class="hold" id="h9">Hold me</button><p style="font-size:14px;color:var(--muted);margin:10px 0 0">Within a tenth and a half of a second either way.</p>`;
   const h=$('h9');let t0=0;
   h.addEventListener('pointerdown',e=>{t0=performance.now();h.classList.add('down');h.textContent='Holding...';h.setPointerCapture(e.pointerId)});
@@ -293,7 +309,7 @@ const L=[
    if(Math.abs(s-3)<=.15){say(`${s.toFixed(2)} seconds. You have a clock inside you. Good.`,'ok');setTimeout(next,1400)}
    else say(s<3?`${s.toFixed(2)} seconds. Too short. Robots are impatient.`:`${s.toFixed(2)} seconds. Too long. Were you asleep? Sloths do that.`)};
   h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)}},
-{ /* 10 */ s:'Draw a',t:'perfect circle',e:'',
+{ /* 10 */ id:'circle',s:'Draw a',t:'perfect circle',e:'',
  r(){bd.innerHTML=`<canvas id="cv" width="600" height="500" aria-label="Drawing area"></canvas>`;
   const cv=$('cv'),x=cv.getContext('2d');state.p=[];let dn=false;
   const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
@@ -312,7 +328,7 @@ const L=[
   if(sc>=97)return `${sc}% circle. Too perfect. Only robots draw like that.`;
   if(sc<70)return `${sc}% circle. That is a potato.`;
   return true}},
-{ /* 11 */ s:'In your own words',t:'Describe the smell of the colour blue',e:'',
+{ /* 11 */ id:'smell-of-blue',s:'In your own words',t:'Describe the smell of the colour blue',e:'',
  r(){bd.innerHTML=`<label for="t11" style="font-size:14px;color:var(--muted)">Your answer</label><textarea id="t11" placeholder="It smells like..."></textarea><div class="log" id="lg"></div>`},
  c(){const v=$('t11').value.trim();
   if(!v)return 'Please describe a smell.';
@@ -323,7 +339,7 @@ const L=[
    .then(j=>{state.busy=0;lg.innerHTML='';
     if(j.pass){say(j.verdict||'Accepted.','ok');setTimeout(next,1600)}else{vb.disabled=false;say(j.verdict||'That is not what blue smells like.')}});
   return null}},
-{ /* 12 */ s:'Audio check',t:'Tap the note you hear',e:'',noVerify:1,
+{ /* 12 */ id:'audio',s:'Audio check',t:'Tap the note you hear',e:'',noVerify:1,
  r(){const ORDER=['A','B','C','D','E','F','G'],HZ={A:440,B:493.88,C:261.63,D:293.66,E:329.63,F:349.23,G:392};
   /* gapless loop: decode each file once and loop a stretch of whole wave cycles, so the seam is phase-continuous */
   if(navigator.audioSession)try{navigator.audioSession.type='playback'}catch(_){}
@@ -353,17 +369,17 @@ const L=[
     say(wrong?`Correct. Took you ${wrong+1} tries, but humans are allowed to be bad at things.`:'Correct, first try. Perfect pitch. Human, or a tuning fork.','ok');setTimeout(next,1600);return}
    const was=playing;stop();note=pick(note);wrong++;if(was)start();
    say(jabs[(wrong-1)%jabs.length])}}},
-{ s:'Before anything else',t:'Click the real VERIFY button',e:'The other buttons are decoys.',noVerify:1,
+{ id:'verify',s:'Before anything else',t:'Click the real VERIFY button',e:'The other buttons are decoys.',noVerify:1,
  r(){const fakes=[['VERIFLY','That button says VERIFLY. It verifies flies.'],['VEIRFY','VEIRFY. Read it again, slowly.'],['VERІFY','That I was Cyrillic. Classic mistake.'],['VERITY','That one verifies truth. Different department.'],['V E R I F Y','That one was spaced out. Like you, apparently.'],['VERIFY.','The period makes it final. Too final.'],['VERlFY','That was a lowercase L. We are disappointed.'],['VERIFRY','VERIFRY fries things. Please do not.']];
   const all=shuffle([['VERIFY',null],...fakes]);
   bd.innerHTML=`<div class="vgrid">${all.map((b,i)=>`<button data-i="${i}">${b[0]}</button>`).join('')}</div>`;
   bd.querySelectorAll('.vgrid button').forEach(b=>b.onclick=()=>{const f=all[+b.dataset.i];if(!f[1])pass('That was the real one. Lucky.');else say(f[1])})}},
-{ s:'Spot the difference',t:'Click every difference on the right picture',e:'Then click verify.',
+{ id:'spot-the-difference',s:'Spot the difference',t:'Click every difference on the right picture',e:'Then click verify.',
  r(){state.m=0;bd.innerHTML=`<div class="pair"><div>${scene}</div><div id="rt" style="cursor:crosshair">${scene}</div></div><p class="lab" id="cnt">Differences marked: 0</p>`;
   $('rt').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.insertAdjacentHTML('beforeend',`<span class="mark" style="left:${e.clientX-r.left}px;top:${e.clientY-r.top}px"></span>`);state.m++;$('cnt').textContent='Differences marked: '+state.m}},
  c(){if(state.m===0)return true;const n=state.m;this.r();return `There are no differences. They are the same picture. You found ${n}.`}},
-{ s:'',t:'Type the characters you see',e:'',
- r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:10/11;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="sf" src="/shards" title="Characters"></iframe></div>`;
+{ id:'shards',s:'',t:'Type the characters you see',e:'',
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:10/11;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="sf" src="/frames/shards" title="Characters"></iframe></div>`;
   const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.sh)return;
    if(e.data.ready){const f=$('sf');if(f)f.classList.add('on');return}
    if(e.data.enter){if(!vb.disabled)vb.click();return}
@@ -374,7 +390,7 @@ const L=[
   state.cmd=id=>{const f=$('sf');if(f&&f.contentWindow)f.contentWindow.postMessage({shCmd:id},location.origin)}},
  /* the answer box is inside the iframe: ask it to check; it answers with done (then pass) or a reply */
  c(){if(state.done)return true;state.cmd('verify');return null}},
-{ id:'sandwichcards',s:'Sort each card:',t:'sandwich or not',e:'',
+{ id:'sandwich',s:'Sort each card:',t:'sandwich or not',e:'',
  cards:[
   {n:'A sandwich',a:`${sky('#eef3f8')}<path d="M14 62L50 40L86 62L50 84Z" fill="#e9c27d"/><path d="M14 56L50 34L86 56L50 78Z" fill="#7cc46b"/><path d="M14 52L50 30L86 52L50 74Z" fill="#e5484d"/><path d="M14 48L50 26L86 48L50 70Z" fill="#f2d29b" stroke="#c4813b" stroke-width="2"/>`,y:1,w:"You said a sandwich is not a sandwich. Start over."},
   {n:'Hot dog',a:`${sky('#f6ead8')}<rect x="10" y="44" width="80" height="22" rx="11" fill="#b5523a"/><path d="M14 52q36 22 72 0v6q-36 22-72 0z" fill="#e9b26a"/><path d="M14 52q36-14 72 0" stroke="#e9b26a" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M22 50q6-5 12 0t12 0t12 0t12 0" stroke="#f5c518" stroke-width="2.5" fill="none" stroke-linecap="round"/>`,y:1,w:"The hot dog is a sandwich. We will not be taking questions."},
@@ -409,7 +425,7 @@ const L=[
   start()},
  c(){return state.done?true:'Sort every card first.'}},
 { id:'spoon',s:'',t:'Balance the egg',e:'Keep it in the spoon for five seconds.',
- r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:10/10.4;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="pf" src="/spoon" title="Spoon" allow="accelerometer; gyroscope"></iframe></div>`;
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:10/10.4;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="pf" src="/frames/spoon" title="Spoon" allow="accelerometer; gyroscope"></iframe></div>`;
   const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.sp)return;
    if(e.data.ready){const f=$('pf');if(f)f.classList.add('on');return}
    if(e.data.done){state.done=1;pass(e.data.say||'Verified.');return}
@@ -419,7 +435,7 @@ const L=[
   state.cmd=id=>{const f=$('pf');if(f&&f.contentWindow)f.contentWindow.postMessage({spCmd:id},location.origin)}},
  /* the egg's state lives in the iframe: ask it to check; it answers with done (then pass) or a reply */
  c(){if(state.done)return true;state.cmd('verify');return null}},
-{ s:'Stillness check',t:'Press and hold. Do not move.',e:'Robots twitch. Humans are calm, apparently.',noVerify:1,
+{ id:'stillness',s:'Stillness check',t:'Press and hold. Do not move.',e:'Robots twitch. Humans are calm, apparently.',noVerify:1,
  r(){bd.innerHTML=`<div class="still" id="st"><div><svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="#d9dce5" stroke-width="10"/><circle id="rg" cx="60" cy="60" r="50" fill="none" stroke="#1a73e8" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/></svg><div id="stt">Press and hold here for 4 seconds</div></div></div>`;
   const st=$('st');let t0=0,p0=null,raf=0;
   const stop=(text)=>{t0=0;cancelAnimationFrame(raf);$('rg').setAttribute('stroke-dashoffset',314);if(text)$('stt').textContent=text};
@@ -427,12 +443,12 @@ const L=[
   st.addEventListener('pointerdown',e=>{t0=performance.now();p0=[e.clientX,e.clientY];st.setPointerCapture(e.pointerId);$('stt').textContent='Hold...';tick()});
   st.addEventListener('pointermove',e=>{if(t0&&Math.hypot(e.clientX-p0[0],e.clientY-p0[1])>4){stop('You moved. Start again.');say(['You moved. A leaf would have done better.','Twitch detected. Very robotic.','Was that a sneeze?'][Math.floor(Math.random()*3)])}});
   ['pointerup','pointercancel'].forEach(ev=>st.addEventListener(ev,()=>{if(t0)stop('You let go. Press and hold for 4 seconds.')}))}},
-{ s:'Type the word',t:'HUMAN',e:'Use the on-screen keyboard. It is a little restless.',
+{ id:'human',s:'Type the word',t:'HUMAN',e:'Use the on-screen keyboard. It is a little restless.',
  r(){state.t='';const draw=()=>{const keys=shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
    bd.innerHTML=`<div class="typed" id="ty">${state.t||'&nbsp;'}</div><div class="kb">${keys.map(k=>`<button data-k="${k}">${k}</button>`).join('')}<button data-k="del" aria-label="Delete">DEL</button></div>`;
    bd.querySelectorAll('.kb button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;state.t=k==='del'?state.t.slice(0,-1):(state.t+k).slice(0,12);draw()})};draw()},
  c(){if(state.t==='HUMAN')return true;const t=state.t;state.t='';this.r();return t?`You typed ${t}. Close, in the way a sock is close to a shoe.`:'Type something. Anything. Preferably HUMAN.'}},
-{ s:'Terms of service',t:'Please be sure to read all the terms of service before accepting.',e:'',
+{ id:'terms',s:'Terms of service',t:'Please be sure to read all the terms of service before accepting.',e:'',
  r(){const filler=[
   'These Terms govern your use of the Service, including any content, features, checkboxes and adjacent whitespace.',
   'By accessing the Service you confirm you are at least 13 years of age, or a mature 12.',
@@ -486,8 +502,8 @@ const L=[
    msg.textContent='';msg.className='msg'};
   $('tck').onclick=toggle;$('tck').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle()}}},
  c(){if(!state.on)return 'You have not accepted the terms of service.';pass('You read the terms. Nobody reads the terms. Human, but deeply unusual.');return null}},
-{ s:'',t:'Whack 5 moles',e:'Tap each mole when it pops up. Moles only.',
- r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:6/5"><div class="spinner" aria-label="Loading"></div><iframe id="wf" src="/whackamole?embed=1" title="Whack-a-mole lawn"></iframe></div>`;
+{ id:'whack-a-mole',s:'',t:'Whack 5 moles',e:'Tap each mole when it pops up. Moles only.',
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:6/5"><div class="spinner" aria-label="Loading"></div><iframe id="wf" src="/frames/whackamole?embed=1" title="Whack-a-mole lawn"></iframe></div>`;
   state.hits=0;
   const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.wm)return;
    if(e.data.ready){const f=$('wf');if(f)f.classList.add('on');return}
@@ -497,8 +513,8 @@ const L=[
   state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
   state.cmd=id=>{const f=$('wf');if(f&&f.contentWindow)f.contentWindow.postMessage({wmCmd:id},location.origin)}},
  c(){return state.done?true:state.hits?`Not enough moles. ${state.hits} of 5 whacked.`:'Not enough moles. You have whacked none.'}},
-{ s:'',t:'Merge your cursor into traffic',e:'Your lane is ending. Everyone else already knows.',
- r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:4/3;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="mf" src="/merge" title="Road"></iframe></div>`;
+{ id:'merge',s:'',t:'Merge your cursor into traffic',e:'Your lane is ending. Everyone else already knows.',
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:4/3;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="mf" src="/frames/merge" title="Road"></iframe></div>`;
   const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.mg)return;
    if(e.data.ready){const f=$('mf');if(f)f.classList.add('on');return}
    if(e.data.done){state.done=1;pass(e.data.say||'Verified.');return}
@@ -507,20 +523,20 @@ const L=[
   state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
   state.cmd=id=>{const f=$('mf');if(f&&f.contentWindow)f.contentWindow.postMessage({mgCmd:id},location.origin)}},
  c(){if(state.done)return true;state.cmd('verify');return null}},
-{ s:'Maintenance check',t:'Click the broken bulb',e:'One of these lights does not work.',noVerify:1,
+{ id:'bulb',s:'Maintenance check',t:'Click the broken bulb',e:'One of these lights does not work.',noVerify:1,
  r(){const n=12,bad=Math.floor(Math.random()*n);const slow=shuffle([...Array(n).keys()].filter(i=>i!==bad)).slice(0,3);const w=360,gap=w/(n+1);
   const bulbs=Array.from({length:n},(_,i)=>{const x=gap*(i+1),y=40+Math.sin(i/(n-1)*Math.PI)*36;
    return `<g transform="translate(${x} ${y})"><line y1="-10" y2="0" stroke="#333" stroke-width="2"/><rect x="-5" y="-2" width="10" height="7" fill="#555"/><ellipse class="bl" data-i="${i}" cy="16" rx="9" ry="13" style="cursor:pointer;${i===bad?'fill:#5a5340':slow.includes(i)?`fill:#5a5340;animation:blinkslow ${7+(i%3)*1.7}s ${(i*1.3)%5}s infinite`:`animation:blink ${0.9+(i%4)*.23}s ${(i*0.17)%1}s infinite`}"/></g>`}).join('');
   bd.innerHTML=`<div class="stage" style="background:#141a33">${`<svg viewBox="0 0 360 150" aria-label="String of lights"><path d="M0 28 ${Array.from({length:n},(_,i)=>`L${gap*(i+1)} ${30+Math.sin(i/(n-1)*Math.PI)*36}`).join(' ')} L360 28" stroke="#333" stroke-width="2.5" fill="none"/>${bulbs}</svg>`}</div><p class="lab">Watch for a while. Click the one that never lights up.</p>`;
   bd.querySelectorAll('.bl').forEach(b=>b.onclick=()=>{if(+b.dataset.i===bad)pass('Found it. You are now our electrician.');else{say(['That one works. It is offended. Here is a new string of lights.','That bulb was mid-blink. Rude. New lights.','Not that one. It has a family. Try these instead.'][Math.floor(Math.random()*3)]);this.r()}})}},
-{ s:'Emotional calibration',t:'How does this cloud feel?',e:'There is a correct answer.',
+{ id:'cloud',s:'Emotional calibration',t:'How does this cloud feel?',e:'There is a correct answer.',
  r(){const words=['nothing','vaguely hungry','calm','a bit nostalgic','like texting an ex','mildly wistful','existential','overwhelmed','like crying at a bank','one with the sky','too much'];
   bd.innerHTML=`<div class="stage" style="background:linear-gradient(#7cc0ff,#cfe9ff)"><svg viewBox="0 0 300 130" aria-hidden="true"><g fill="#fff"><circle cx="110" cy="74" r="30"/><circle cx="150" cy="58" r="38"/><circle cx="194" cy="74" r="28"/><rect x="96" y="74" width="114" height="30" rx="15"/></g></svg></div>
   <label class="lab" for="r9">Feeling</label><div class="moodw" id="mw" aria-live="polite"></div><input id="r9" type="range" min="0" max="100" value="20">`;
   const up=()=>{$('mw').textContent=words[Math.min(10,Math.round(+$('r9').value/10))]};$('r9').oninput=up;up()},
  c(){const v=+$('r9').value;if(v>=58&&v<=66)return true;
   return Math.abs(v-62)<15?'Warmer. You are nearly feeling it correctly.':v<62?'Colder. Feel more. Really feel it.':'Colder. That is far too many feelings for one cloud.'}},
-{ s:'Bubble wrap protocol',t:'Pop exactly 10 bubbles',e:'Tap to throw a dart.',
+{ id:'bubble-wrap',s:'Bubble wrap protocol',t:'Pop exactly 10 bubbles',e:'Tap to throw a dart.',
  r(){cancelAnimationFrame(state.raf);state.n=0;state.fly=false;state.cleanup=()=>cancelAnimationFrame(state.raf);
   const B=Array.from({length:20},()=>{const s=26+Math.random()*18;return{s,l:Math.random()*86,t:Math.random()*66,x:(Math.random()*50-25)+'px',y:(Math.random()*40-20)+'px',d:(2+Math.random()*2.5)+'s'}});
   const dart=`<svg width="40" height="14" viewBox="0 0 40 14" aria-hidden="true"><path d="M2 7h28" stroke="#5a3a1a" stroke-width="2.5"/><path d="M2 7 0 2h7l3 5-3 5H0z" fill="#e5484d"/><path d="M30 4.5h4l5 2.5-5 2.5h-4z" fill="#9aa0ae"/></svg>`;
@@ -539,8 +555,8 @@ const L=[
     state.raf=requestAnimationFrame(step)};
    state.raf=requestAnimationFrame(step)})},
  c(){if(state.n===10)return true;this.r();return 'That was not ten. The bubbles have been replaced.'}},
-{ s:'Final check',t:'Get a hole-in-one',e:'Humans can putt. Robots cannot. Probably.',
- r(){bd.innerHTML=`<div class="gwrap"><div class="spinner" aria-label="Loading"></div><iframe id="gf" src="/golf" title="Mini golf course"></iframe></div>`;
+{ id:'golf',s:'Final check',t:'Get a hole-in-one',e:'Humans can putt. Robots cannot. Probably.',
+ r(){bd.innerHTML=`<div class="gwrap"><div class="spinner" aria-label="Loading"></div><iframe id="gf" src="/frames/golf" title="Mini golf course"></iframe></div>`;
   msg.textContent='Drag back from the ball to aim. Let go to putt.';msg.className='msg info';
   const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.golf)return;
    if(e.data.ready){const f=$('gf');if(f)f.classList.add('on');return}
@@ -552,11 +568,40 @@ const L=[
 ];
 
 /* ---------- engine ---------- */
+/* ---------- level links: /<slug> plays one level on its own ("solo"); share sends the current level's link ---------- */
+const slug=location.pathname.replace(/^\/+|\/+$/g,'').toLowerCase();
+const SOLO=L.some(l=>l.id===slug);
+/* the full game shows the share icon from this level on (index 3 = loaves); solo pages always show it */
+const SHARE_FROM=3;
+const KEY='cp-passed';
+const solved=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}};
+const remember=id=>{try{const a=solved();if(!a.includes(id)){a.push(id);localStorage.setItem(KEY,JSON.stringify(a))}}catch(_){}};
+const levelUrl=()=>location.origin+'/'+L[lv].id;
+const copied=()=>{msg.style.display='';say('Link copied.','info')};
+async function share(){const url=levelUrl(),data={title:'Verify you are human',text:'Can you pass this CAPTCHA?',url};
+ if(navigator.share){try{await navigator.share(data)}catch(e){if(!e||e.name!=='AbortError')copy(url)}return}
+ copy(url)}
+async function copy(url){
+ try{await navigator.clipboard.writeText(url);copied();return}catch(_){}
+ const t=document.createElement('textarea');t.value=url;t.setAttribute('readonly','');t.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(t);t.select();
+ let ok=false;try{ok=document.execCommand('copy')}catch(_){}t.remove();
+ if(ok)copied();else{msg.style.display='';say(url,'info')}}
+const shareIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>';
+function finish(){const id=L[lv].id;remember(id);if(state.cleanup)state.cleanup();state={};
+ vb.style.visibility='hidden';
+ bd.innerHTML=`<div class="solo"><h2>Verified.</h2><div class="sb"><button class="vb" id="s-share">${shareIcon}Share</button><button class="vb ghost" id="s-another">Try another</button><button class="vb ghost" id="s-full">Play the full game</button></div></div>`;
+ $('s-share').onclick=share;
+ $('s-another').onclick=()=>{const done=solved(),others=L.map(l=>l.id).filter(x=>x!==id),fresh=others.filter(x=>!done.includes(x)),pool=fresh.length?fresh:others;location.href='/'+pool[Math.floor(Math.random()*pool.length)]};
+ $('s-full').onclick=()=>{location.href='/'}}
+if(SOLO)lv=L.findIndex(l=>l.id===slug);
 function show(){const l=L[lv];if(state.cleanup)state.cleanup();state={};
  hd.style.display=l.bare?'none':'';document.querySelector('.ft').style.display=l.bare?'none':'';bd.style.minHeight=l.bare?'0':'';msg.style.display=l.bare?'none':'';
  hd.innerHTML=`${l.s?`<small>${l.s}</small>`:''}<strong>${l.t}</strong>${l.e?`<em>${l.e}</em>`:''}`;
- msg.textContent='';msg.className='msg';vb.style.visibility=l.noVerify?'hidden':'visible';vb.disabled=false;l.r()}
-function next(){lv++;if(lv>=L.length)return end();show()}
+ msg.textContent='';msg.className='msg';vb.style.visibility=l.noVerify?'hidden':'visible';vb.disabled=false;$('share').hidden=!(SOLO||lv>=SHARE_FROM);
+ /* full game only: CAPTCHAs left including this one, from the share level on; hidden on the count level */
+ {const r=$('rem'),off=SOLO||l.bare||lv<SHARE_FROM||l.id==='count';r.hidden=off;r.textContent=off?'':`${L.length-lv} remaining`}
+l.r()}
+function next(){if(SOLO)return finish();lv++;if(lv>=L.length)return end();show()}
 function end(){
  const host=location.hostname.replace(/^www\./,'');
  const other=host.includes('hypercaptcha')?'https://captchapocalypse.com/':'https://hypercaptcha.com/';
@@ -583,10 +628,7 @@ bd.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[ty
 $('reload').onclick=()=>{if(state.cmd)return state.cmd('reload');show();if(lv<3)return;say('New challenge loaded. It is the same challenge.','info')};
 $('audio').onclick=()=>state.cmd?state.cmd('audio'):lv<3?say('Audio challenge is not available.','info'):say(['Audio challenge: please hum the traffic light.','Audio challenge: whisper the word "bread" until it stops sounding real.','Audio challenge: the sloth will now say the answer. Please wait four to six business days.'][lv%3],'info');
 $('info').onclick=()=>state.cmd?state.cmd('info'):lv<3?say(lv===2?'Type the characters in the image, then click Verify.':'Select each image that contains the object described, then click Verify.','info'):say('Help: we cannot tell you how to be human. That is the whole point.','info');
-/* /?try=spoon: start at the egg-and-spoon level */
-if(new URLSearchParams(location.search).get('try')==='spoon'){const i=L.findIndex(l=>l.id==='spoon');if(i>=0)lv=i}
-/* /?try=sandwichcards: start at the sandwich-or-not cards */
-if(new URLSearchParams(location.search).get('try')==='sandwichcards'){const i=L.findIndex(l=>l.id==='sandwichcards');if(i>=0)lv=i}
+$('share').onclick=share;
 show();
 }
 </script>
