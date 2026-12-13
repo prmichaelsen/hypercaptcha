@@ -9,8 +9,8 @@ summary: >
   absurd-captcha game, built on the live engine. Each of the 15 cards is
   an unlabelled three.js model the player drags to orbit and inspect
   (OrbitControls, zoom and pan off, slow idle auto-rotate), then answers
-  Sandwich or Not a sandwich. A blue timer bar drains right to left over
-  2 seconds per card and turns red in the last half second; running out
+  Sandwich or Nonsandwich. A blue timer bar drains right to left over
+  3.5 seconds per card and turns red in the last half second; running out
   counts as a miss ("Too slow. Sandwiches wait for no one."), which
   shakes and restarts at 1 of 15 in a new order. One shared WebGL
   renderer swaps primitive-built models per card; the 2D SVG art is the
@@ -158,7 +158,7 @@ canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border
 .fcc{width:min(240px,70%);border:1px solid var(--line);border-radius:4px;overflow:hidden;background:#fff;animation:fi .15s;display:flex;flex-direction:column}
 .fcc svg{display:block;width:100%;aspect-ratio:1}
 .fcc span{padding:8px;color:#1d1f27;font-weight:600;text-align:center;font-size:16px}
-.fcd{aspect-ratio:auto;padding:48px 12px;text-align:center;font-weight:600}
+.fcc.fcd{aspect-ratio:auto;padding:48px 12px;text-align:center;font-weight:600;background:light-dark(#fff,#262a39);color:var(--cink)}
 .fcb{display:flex;gap:10px;width:min(320px,100%)}
 .fcb button{flex:1;min-height:48px;padding:0 8px;white-space:nowrap;font:600 16px system-ui,sans-serif;border-radius:4px;cursor:pointer}
 .fcb .yes{background:var(--head);color:#fff;border:0}
@@ -167,6 +167,10 @@ canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border
 .shake{animation:shake .25s 2}
 .tmr{align-self:stretch;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .tmr i{display:block;height:100%;background:var(--head);transform-origin:left center}
+.fcw{width:min(320px,100%);min-height:96px;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--bad);border-radius:4px;position:relative;overflow:hidden}
+.fcw strong{color:var(--bad);font-size:16px}.fcw span{font-size:16px;line-height:1.35}.fcw small{color:var(--muted);font-size:13px}
+.fcw i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--bad);transform-origin:left;animation:fcw linear forwards}
+@keyframes fcw{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .tmr.low i{background:var(--bad)}
 .s3d{width:min(260px,75%);aspect-ratio:1;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:#f6ead8;animation:fi .15s}
 .s3d canvas{display:block;width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;background:#f6ead8;touch-action:none;cursor:grab}
@@ -245,7 +249,7 @@ function tiles(list,{multi=true}={}){
 
 /* ---------- levels ---------- */
 const L=[
-{ s:'Sort each card:',t:'sandwich or not',e:'',
+{ s:'Sort each card:',t:'sandwich or nonsandwich',e:'',
  cards:[
   {n:'A sandwich',a:`${sky('#eef3f8')}<path d="M14 62L50 40L86 62L50 84Z" fill="#e9c27d"/><path d="M14 56L50 34L86 56L50 78Z" fill="#7cc46b"/><path d="M14 52L50 30L86 52L50 74Z" fill="#e5484d"/><path d="M14 48L50 26L86 48L50 70Z" fill="#f2d29b" stroke="#c4813b" stroke-width="2"/>`,y:1,w:"You said a sandwich is not a sandwich. Start over."},
   {n:'Hot dog',a:`${sky('#f6ead8')}<rect x="10" y="44" width="80" height="22" rx="11" fill="#b5523a"/><path d="M14 52q36 22 72 0v6q-36 22-72 0z" fill="#e9b26a"/><path d="M14 52q36-14 72 0" stroke="#e9b26a" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M22 50q6-5 12 0t12 0t12 0t12 0" stroke="#f5c518" stroke-width="2.5" fill="none" stroke-linecap="round"/>`,y:1,w:"The hot dog is a sandwich. We will not be taking questions."},
@@ -263,27 +267,33 @@ const L=[
   {n:'Pop-Tart',a:`${sky('#eef3f8')}<rect x="24" y="20" width="52" height="64" rx="5" fill="#e2b06c"/><rect x="31" y="27" width="38" height="50" rx="4" fill="#f2a5c0"/><g stroke-width="2.5" stroke-linecap="round"><path d="M38 36l3 2" stroke="#4f7fe0"/><path d="M56 34l-2 3" stroke="#f5c518"/><path d="M46 50l3-1" stroke="#7cc46b"/><path d="M60 58l-3 2" stroke="#4f7fe0"/><path d="M40 64l2 3" stroke="#e5484d"/><path d="M52 68l3 1" stroke="#f5c518"/></g>`,y:0,w:"A Pop-Tart is a sealed envelope. Not a sandwich."},
   {n:'Bunk bed',a:`${sky('#e8eff5')}<rect x="18" y="14" width="6" height="76" fill="#8a5a32"/><rect x="76" y="14" width="6" height="76" fill="#8a5a32"/><rect x="18" y="38" width="64" height="5" fill="#8a5a32"/><rect x="18" y="74" width="64" height="5" fill="#8a5a32"/><rect x="24" y="31" width="52" height="7" rx="2" fill="#7aa7e0"/><rect x="24" y="67" width="52" height="7" rx="2" fill="#e58a8a"/><rect x="26" y="27" width="12" height="5" rx="2" fill="#fff"/><rect x="26" y="63" width="12" height="5" rx="2" fill="#fff"/><circle cx="33" cy="60" r="5" fill="#e9b98f"/><path d="M66 43v31M58 52h8M58 62h8" stroke="#8a5a32" stroke-width="2.5"/>`,y:0,w:"It has layers and a child in the middle. Still not a sandwich."}
  ],
- r(){const C=this.cards,T=2000;let order,i,raf=0;
+ r(){const C=this.cards,T=3500;let order,i,raf=0,wait=0;
   const stopT=()=>cancelAnimationFrame(raf);
   const runT=()=>{stopT();if(window.__noTimer)return;
    const bar=bd.querySelector('.tmr'),fill=bar.firstElementChild,t0=performance.now();
    const tick=now=>{const left=Math.min(T,Math.max(0,T-(now-t0)));
     fill.style.transform=`scaleX(${left/T})`;bar.classList.toggle('low',left<=500);
-    if(left<=0){say('Too slow. Sandwiches wait for no one. Starting over.');start();return}
+    if(left<=0){miss('Too slow.','Sandwiches wait for no one.');return}
     raf=requestAnimationFrame(tick)};
    raf=requestAnimationFrame(tick)};
-  state.cleanup=()=>{stopT();if(window.S3D&&S3D.ok)S3D.stop()};
+  state.cleanup=()=>{stopT();clearTimeout(wait);if(window.S3D&&S3D.ok)S3D.stop()};
   const start=()=>{order=shuffle(C);i=0;state.done=false;draw()};
   const draw=()=>{const c=order[i],three=window.S3D&&S3D.ok,lab=`Card ${i+1} of ${C.length}`;
    bd.innerHTML=`<div class="fc"><div class="fcn" aria-live="polite">${i+1} of ${C.length}</div>
     <div class="tmr" aria-hidden="true"><i></i></div>
     ${three?'<div class="s3d" id="s3d"></div>':`<div class="fcc" role="img" aria-label="${lab}">${svg(c.a)}</div>`}
-    <div class="fcb"><button class="yes" data-v="1">Sandwich</button><button class="no" data-v="0">Not a sandwich</button></div></div>`;
+    <div class="fcb"><button class="yes" data-v="1">Sandwich</button><button class="no" data-v="0">Nonsandwich</button></div></div>`;
    if(three){S3D.mount($('s3d'),lab+'. Drag to turn it.');S3D.show(c.n)}
    bd.querySelectorAll('.fcb button').forEach(b=>b.onclick=()=>pick(+b.dataset.v));
    runT()};
-  const pick=v=>{if(state.done)return;const c=order[i];
-   if(v!==c.y){say(c.w+' Starting over.');start();return}
+  /* a miss: stop, show why, give them time to read it, then start over in a new order */
+  const miss=(head,why)=>{stopT();state.locked=true;
+   const ms=Math.max(4000,why.length*60);
+   const box=bd.querySelector('.fcb');if(box)box.outerHTML=`<div class="fcw" role="alert"><strong>${head}</strong><span>${why}</span><small>Starting over.</small><i style="animation-duration:${ms}ms"></i></div>`;
+   msg.textContent='';msg.className='msg';bd.classList.remove('shake');void bd.offsetWidth;bd.classList.add('shake');
+   clearTimeout(wait);wait=setTimeout(()=>{state.locked=false;start()},ms)};
+  const pick=v=>{if(state.done||state.locked)return;const c=order[i];
+   if(v!==c.y){miss(c.y?'That was a sandwich.':'That was a nonsandwich.',c.w);return}
    msg.textContent='';msg.className='msg';i++;
    if(i>=C.length){state.done=true;stopT();if(three3d())S3D.stop();
     bd.innerHTML=`<div class="fc"><div class="fcn">${C.length} of ${C.length}</div><div class="fcc fcd">All ${C.length} sorted.</div></div>`;
