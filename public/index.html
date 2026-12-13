@@ -402,7 +402,7 @@ const L=[
 { s:'Emotional calibration',t:'How does this cloud feel?',e:'There is a correct answer.',
  r(){const words=['nothing','vaguely hungry','calm','a bit nostalgic','like texting an ex','mildly wistful','existential','overwhelmed','like crying at a bank','one with the sky','too much'];
   bd.innerHTML=`<div class="stage" style="background:linear-gradient(#7cc0ff,#cfe9ff)"><svg viewBox="0 0 300 130" aria-hidden="true"><g fill="#fff"><circle cx="110" cy="74" r="30"/><circle cx="150" cy="58" r="38"/><circle cx="194" cy="74" r="28"/><rect x="96" y="74" width="114" height="30" rx="15"/></g></svg></div>
-  <label class="lab" for="r9">Feeling</label><input id="r9" type="range" min="0" max="100" value="20"><div class="moodw" id="mw"></div>`;
+  <label class="lab" for="r9">Feeling</label><div class="moodw" id="mw" aria-live="polite"></div><input id="r9" type="range" min="0" max="100" value="20">`;
   const up=()=>{$('mw').textContent=words[Math.min(10,Math.round(+$('r9').value/10))]};$('r9').oninput=up;up()},
  c(){const v=+$('r9').value;if(v>=58&&v<=66)return true;
   return Math.abs(v-62)<15?'Warmer. You are nearly feeling it correctly.':v<62?'Colder. Feel more. Really feel it.':'Colder. That is far too many feelings for one cloud.'}},
