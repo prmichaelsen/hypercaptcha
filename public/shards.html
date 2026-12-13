@@ -60,7 +60,12 @@ body{color:var(--cink);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;fle
 input{font:16px Inter,sans-serif;width:100%;padding:11px 12px;min-height:44px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--cink);letter-spacing:.08em}
 input:disabled{opacity:.6}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* opened directly rather than inside the game card: keep the card's size */
+html.solo,html.solo body{height:auto;overflow:auto}
+html.solo body{max-width:452px;margin:0 auto;padding:24px 16px}
+html.solo .view{flex:none;aspect-ratio:10/9}
 </style>
+<script>if(window.top===window)document.documentElement.classList.add('solo')</script>
 </head>
 <body>
 <div class="view" id="view" tabindex="0" role="img" aria-label="Scattered shards."></div>
