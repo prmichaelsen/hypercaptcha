@@ -5,23 +5,22 @@
 id: design.absurd-captcha-create-your-own~8a3c9a8b
 kind: design
 summary: >
-  "Create your own CAPTCHA" page for the absurd-captcha site, served at
-  /create (and /?try=create). The player describes a CAPTCHA in a
-  textarea; POST /api/create in src/index.js sends it to Claude Sonnet
-  through the reflecttech gateway, wrapped as <request> data under a
-  system prompt that asks for one self-contained, solvable, clean HTML
-  CAPTCHA card. The page renders the reply in an iframe via srcdoc with
-  sandbox="allow-scripts" only, no-referrer, and an injected CSP meta
-  (default-src 'none', connect-src 'none'). The generated CAPTCHA posts
-  {cyo:'solved'} to the parent, which accepts it only from the iframe's
-  own contentWindow and shows "Verified. You beat your own CAPTCHA."
-  Rate limited to 5 builds per minute per IP with the CREATE_LIMIT
-  Workers Rate Limiting binding. Nothing is stored and there are no
-  share links. Not linked from the game. Also: create your own captcha,
-  CYO, captcha builder, iframe builder, AI-generated captcha, generated
-  HTML, srcdoc sandbox, untrusted HTML, content security policy,
-  postMessage solved, /api/create, claude-sonnet-5-5, gateway, rate
-  limit, captchapocalypse, hypercaptcha
+  "Create your own CAPTCHA" builder page, served at /create (and
+  /?try=create) and /create/<job id>. The player describes a CAPTCHA;
+  POST /api/create starts a background CreateJob (src/create.js) and the
+  page polls GET /api/create/<id>, showing the progress log, the newest
+  HTML version in a sandboxed srcdoc iframe (sandbox="allow-scripts",
+  injected CSP that allows only three.js 0.170.0 from jsdelivr) and
+  selectable earlier versions. In the tuning state it renders the
+  CAPTCHA's cyo-tuning declaration as sliders that reload the preview
+  with window.CYO_TUNE values without a model call, sends feedback
+  rounds, and runs Polish and finish, then shows the /c/<id> share link.
+  Closing the tab is safe: reopening /create/<id> resumes the view. Not
+  linked from the game. Also: create your own captcha, CYO, captcha
+  builder, iframe builder, AI-generated captcha, progress log, version
+  picker, tuning sliders, feedback round, polish and finish, share link,
+  srcdoc sandbox, content security policy, postMessage solved,
+  /api/create, claude-sonnet-5-5, captchapocalypse, hypercaptcha
 status: active
 weight: 0.5
 tags:
@@ -34,23 +33,24 @@ tags:
   - "topic:sandboxing"
   - "sandboxing"
 rationale: >
-  Lets players make and solve their own absurd CAPTCHA from a sentence,
-  which the originator asked to ship live "with actual iframe builder"
-  and "with url param". Generated HTML is untrusted, so the page owns
-  the sandbox, the CSP, and the solved-message origin check rather than
-  trusting the model to follow its prompt.
+  Lets players make and solve their own absurd CAPTCHA from a sentence.
+  The build runs as a background job so big (3D) CAPTCHAs can finish,
+  and the tuning stage lets the player adjust the numbers before the
+  final polish, as the originator asked. Generated HTML is untrusted, so
+  the page owns the sandbox, the CSP, and the solved-message origin
+  check rather than trusting the model to follow its prompt.
 applies: >
-  changing the create-your-own CAPTCHA page, editing the /api/create
-  generator prompt, rendering AI-generated HTML in an iframe, tightening
-  the srcdoc sandbox or CSP, changing the create rate limit, linking
-  create-your-own from the game, adding share links for generated
-  CAPTCHAs
+  changing the create-your-own CAPTCHA page, rendering AI-generated HTML
+  in an iframe, tightening the srcdoc sandbox or CSP, changing tuning
+  sliders or the feedback and polish flow, linking create-your-own from
+  the game
 seeded_questions:
   - "How does create your own CAPTCHA work?"
   - "How is the generated CAPTCHA HTML sandboxed?"
   - "What system prompt does /api/create use?"
   - "How does a generated CAPTCHA report that it was solved?"
-  - "How is /api/create rate limited?"
+  - "How do the tuning sliders update the preview?"
+  - "How do I reopen a create job after closing the tab?"
   - "create your own captcha iframe srcdoc sandbox"
   - "captchapocalypse /create page"
   - "cyo solved postMessage"
@@ -98,21 +98,39 @@ textarea{font:16px Inter,sans-serif;width:100%;padding:12px;border:1px solid var
 .done{text-align:center;font-weight:700;color:var(--ok);min-height:24px;margin-top:10px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
+.log{list-style:none;margin:0;padding:0;font-size:15px;max-height:220px;overflow-y:auto}
+.log li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
+.log li:last-child{border-bottom:0}
+.log time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none;font-size:13px;padding-top:2px}
+.now{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px;padding-top:10px}
+.spin.sm{width:18px;height:18px;border-width:3px;flex:none}
+.vers{display:flex;justify-content:center;margin:0 auto 10px;max-width:400px;flex-wrap:wrap}
+.vers button{min-width:44px;min-height:40px;border:1px solid var(--line);margin-left:-1px;background:var(--card);color:var(--cink);font:600 14px Inter,sans-serif;cursor:pointer;padding:0 10px}
+.vers button:first-child{margin-left:0}
+.vers button[aria-pressed=true]{background:var(--head);color:#fff;border-color:var(--head);position:relative}
+.vers .lbl{align-self:center;font-size:13px;color:var(--muted);margin-right:10px}
+.sl{margin:0 0 14px}
+.sl .top{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:4px}
+.sl output{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:400}
+.sl input{width:100%;height:32px;accent-color:var(--head);margin:0}
+.none{color:var(--muted);font-size:15px;margin:0 0 14px}
+.ft{flex-wrap:wrap}
+.share{display:flex}
+.share input{flex:1;font:16px Inter,sans-serif;padding:0 12px;min-height:44px;border:1px solid var(--line);border-right:0;border-radius:4px 0 0 4px;background:var(--card);color:var(--cink)}
+.share .vb{border-radius:0 4px 4px 0;padding:0 14px;display:flex;align-items:center;gap:6px}
+.share svg,.vb svg{width:18px;height:18px}
+input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 </head>
 <body>
 <main>
-  <p class="pre">Verify you are human to continue. Then make it harder.</p>
-  <section class="card">
+  <p class="pre" id="pre">Verify you are human to continue. Then make it harder.</p>
+  <section class="card" id="formCard">
     <div class="hd"><small>Build a challenge</small><strong>Create your own CAPTCHA</strong></div>
-    <div class="bd" id="form">
+    <div class="bd">
       <label class="lab" for="prompt">Describe your CAPTCHA</label>
       <textarea id="prompt" maxlength="500" placeholder="Select all the squares that contain regret"></textarea>
       <div class="count" id="count">0 / 500</div>
-    </div>
-    <div class="bd wait" id="wait" hidden aria-live="polite">
-      <div class="spin" aria-hidden="true"></div>
-      <div class="line" id="line"></div>
     </div>
     <div class="msg" id="msg" role="status"></div>
     <div class="ft">
@@ -120,81 +138,240 @@ textarea{font:16px Inter,sans-serif;width:100%;padding:12px;border:1px solid var
       <button class="vb" id="build">BUILD IT</button>
     </div>
   </section>
-  <section class="out" id="out" hidden>
+
+  <section class="card" id="jobCard" hidden>
+    <div class="hd"><small id="jobSmall">Building</small><strong id="jobTitle">Your CAPTCHA</strong></div>
+    <div class="bd">
+      <ol class="log" id="log" aria-live="polite"></ol>
+      <div class="now" id="now"><span class="spin sm" aria-hidden="true"></span><span id="nowText"></span></div>
+    </div>
+    <div class="msg" id="jmsg" role="status"></div>
+  </section>
+
+  <section class="out" id="preview" hidden>
+    <div class="vers" id="vers" role="group" aria-label="Versions"></div>
     <iframe class="frame" id="frame" title="Your CAPTCHA" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
     <div class="done" id="done" role="status"></div>
-    <div class="row"><button class="vb gb" id="again">Build another</button></div>
+  </section>
+
+  <section class="card" id="tuneCard" hidden>
+    <div class="hd"><small>Before the final polish</small><strong>Tune it</strong></div>
+    <div class="bd">
+      <div id="sliders"></div>
+      <label class="lab" for="fb">Change something</label>
+      <textarea id="fb" maxlength="500" placeholder="Make it harder"></textarea>
+    </div>
+    <div class="msg" id="tmsg" role="status"></div>
+    <div class="ft">
+      <button class="vb gb" id="send">SEND FEEDBACK</button>
+      <span class="sp"></span>
+      <button class="vb" id="polish">POLISH AND FINISH</button>
+    </div>
+  </section>
+
+  <section class="card" id="shareCard" hidden>
+    <div class="hd"><small>Finished</small><strong>Share it</strong></div>
+    <div class="bd">
+      <label class="lab" for="link">Link</label>
+      <div class="share">
+        <input id="link" readonly>
+        <button class="vb" id="copy" aria-label="Copy link"><svg id="copyIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span id="copyText">COPY</span></button>
+      </div>
+    </div>
+    <div class="ft"><span class="sp"></span><button class="vb gb" id="again">BUILD ANOTHER</button></div>
   </section>
 </main>
 <script>
 {
 const $=id=>document.getElementById(id);
-const form=$('form'),wait=$('wait'),line=$('line'),msg=$('msg'),build=$('build'),out=$('out'),frame=$('frame'),done=$('done'),prompt=$('prompt'),count=$('count');
-const LINES=['Consulting the robots.','Teaching the checkbox to lie.','Hiding a traffic light in every square.','Blurring the letters slightly more.','Asking a bus to stand very still.','Calibrating the regret.','Making the VERIFY button nervous.','Rehearsing the word "incorrect".','Checking that it is at least a little unfair.','Almost done. Probably.'];
-const CSP=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
-let timer=0,busy=false,solved=false;
+const CSP=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.170.0/; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
+const OUT='Create-your-own is out of budget until tomorrow (UTC).';
+const STEP={plan:'Planning.',build:'Building the first version.',review:'Reviewing it.',fix:'Fixing what the review found.',feedback:'Applying your feedback.',polish:'Polishing.'};
+const COPY_ICON=$('copyIcon').innerHTML,CHECK_ICON='<path d="M20 6 9 17l-5-5"/>';
+let jobId=null,st=null,poll=0,shown=0,html='',spec=[],tune={},solved=false,busy=false,cache={};
 
-const say=(t,c='bad')=>{msg.textContent=t;msg.className='msg '+c};
-prompt.addEventListener('input',()=>{count.textContent=`${prompt.value.length} / 500`});
+const say=(el,t,c='bad')=>{el.textContent=t;el.className='msg '+c};
+$('prompt').addEventListener('input',()=>{$('count').textContent=`${$('prompt').value.length} / 500`});
 
-// Put the CSP meta first inside <head>, creating <head> (and <html>) if the model left them out.
-function harden(html){
-  if(/<head[\s>]/i.test(html))return html.replace(/<head(\s[^>]*)?>/i,m=>m+CSP);
-  if(/<html[\s>]/i.test(html))return html.replace(/<html(\s[^>]*)?>/i,m=>m+'<head>'+CSP+'</head>');
-  return '<!DOCTYPE html><html><head>'+CSP+'</head><body>'+html+'</body></html>';
+// CSP first in <head>, then the tuning values, so the CAPTCHA's own scripts see window.CYO_TUNE.
+function harden(src,values){
+  const pre=CSP+(values?`<script>window.CYO_TUNE=${JSON.stringify(values).replace(/</g,'\\u003c')}<\/script>`:'');
+  if(/<head[\s>]/i.test(src))return src.replace(/<head(\s[^>]*)?>/i,m=>m+pre);
+  if(/<html[\s>]/i.test(src))return src.replace(/<html(\s[^>]*)?>/i,m=>m+'<head>'+pre+'</head>');
+  return '<!DOCTYPE html><html><head>'+pre+'</head><body>'+src+'</body></html>';
+}
+function parseSpec(src){
+  const m=String(src).match(/<script[^>]*id=["']cyo-tuning["'][^>]*>([\s\S]*?)<\/script>/i);
+  if(!m)return[];let a;try{a=JSON.parse(m[1])}catch{return[]}
+  if(!Array.isArray(a))return[];
+  return a.slice(0,8).filter(p=>p&&/^[A-Za-z_$][\w$]*$/.test(p.key||'')&&+p.max>+p.min&&isFinite(p.value)).map(p=>({key:p.key,label:String(p.label||p.key).slice(0,40),min:+p.min,max:+p.max,step:+p.step>0?+p.step:(p.max-p.min)/100,value:Math.min(+p.max,Math.max(+p.min,+p.value))}));
+}
+const fmt=(v,step)=>{const d=Math.max(0,Math.min(4,(String(step).split('.')[1]||'').length));return(+v).toFixed(d)};
+
+function render(src){
+  solved=false;$('done').textContent='';
+  $('frame').srcdoc=harden(src,Object.keys(tune).length?tune:null);
+}
+let rt=0;const rerender=()=>{clearTimeout(rt);rt=setTimeout(()=>render(html),200)};
+
+function buildSliders(){
+  const box=$('sliders');box.textContent='';
+  if(!spec.length){const p=document.createElement('p');p.className='none';p.textContent='This one has nothing to tune.';box.append(p);return}
+  for(const p of spec){
+    const id='t_'+p.key,w=document.createElement('div');w.className='sl';
+    const top=document.createElement('div');top.className='top';
+    const lab=document.createElement('label');lab.htmlFor=id;lab.textContent=p.label;
+    const out=document.createElement('output');out.htmlFor=id;
+    const inp=document.createElement('input');inp.type='range';inp.id=id;inp.min=p.min;inp.max=p.max;inp.step=p.step;
+    inp.value=tune[p.key]??p.value;out.textContent=fmt(inp.value,p.step);
+    inp.addEventListener('input',()=>{tune[p.key]=+inp.value;out.textContent=fmt(inp.value,p.step);rerender()});
+    top.append(lab,out);w.append(top,inp);box.append(w);
+  }
 }
 
-function loading(on){
-  busy=on;build.disabled=on;form.hidden=on;wait.hidden=!on;
-  clearInterval(timer);
-  if(on){
-    let i=Math.floor(Math.random()*3);
-    const next=()=>{line.textContent=LINES[i++%LINES.length];line.style.animation='none';void line.offsetWidth;line.style.animation=''};
-    next();timer=setInterval(next,3500);
+async function getVersion(n){
+  if(cache[n])return cache[n];
+  const r=await fetch(`/api/create/${jobId}/v/${n}`);
+  if(!r.ok)throw new Error('version');
+  const d=await r.json();return cache[n]=d.html;
+}
+async function finalHtml(){
+  if(cache.final)return cache.final;
+  const r=await fetch(`/api/c/${jobId}`);if(!r.ok)throw new Error('final');
+  return cache.final=(await r.json()).html;
+}
+
+async function show(n){
+  try{
+    html=n==='final'?await finalHtml():await getVersion(n);
+  }catch{return}
+  shown=n;
+  const s=parseSpec(html);
+  if(JSON.stringify(s.map(p=>p.key))!==JSON.stringify(spec.map(p=>p.key))){spec=s;tune={};}
+  else spec=s;
+  if(n==='final')tune={};
+  render(html);
+  for(const b of $('vers').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.n===String(n)));
+  if(st&&st.status==='tuning')buildSliders();
+}
+
+function versionTiles(){
+  const box=$('vers'),vs=(st.versions||[]).filter(v=>v.n!==st.final);
+  if(st.status==='done'||vs.length<2){box.hidden=true;return}
+  box.hidden=false;
+  if(box.querySelectorAll('button').length===vs.length)return;
+  box.textContent='';
+  const l=document.createElement('span');l.className='lbl';l.textContent='Version';box.append(l);
+  for(const v of vs){
+    const b=document.createElement('button');b.type='button';b.dataset.n=v.n;b.textContent=v.n;b.title=v.label;
+    b.setAttribute('aria-pressed',String(v.n===shown));b.addEventListener('click',()=>show(v.n));box.append(b);
   }
+}
+
+const hhmm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+function renderLog(){
+  const ol=$('log');
+  const atEnd=ol.scrollTop+ol.clientHeight>=ol.scrollHeight-8;
+  ol.textContent='';
+  for(const e of st.log||[]){
+    const li=document.createElement('li'),tm=document.createElement('time'),sp=document.createElement('span');
+    tm.textContent=hhmm(e.t);tm.dateTime=new Date(e.t).toISOString();sp.textContent=e.text;li.append(tm,sp);ol.append(li);
+  }
+  if(atEnd)ol.scrollTop=ol.scrollHeight;
+}
+
+async function refresh(){
+  clearTimeout(poll);
+  let r;
+  try{r=await fetch('/api/create/'+jobId,{cache:'no-store'})}catch{poll=setTimeout(refresh,5000);return}
+  if(r.status===404){$('jobCard').hidden=false;$('formCard').hidden=true;$('now').hidden=true;$('jobTitle').textContent='Not found';$('jobSmall').textContent='This CAPTCHA';say($('jmsg'),'There is no CAPTCHA here. There may never have been.');return}
+  if(!r.ok){poll=setTimeout(refresh,5000);return}
+  const prev=st;st=await r.json();
+  $('formCard').hidden=true;$('jobCard').hidden=false;$('pre').hidden=true;
+  $('jobTitle').textContent=st.plan?.title||'Your CAPTCHA';
+  const working=st.status==='building'||st.status==='polishing';
+  $('jobSmall').textContent={building:'Building',polishing:'Polishing',tuning:'Ready to tune',done:'Finished',failed:'Failed',paused:'Paused'}[st.status]||'Building';
+  $('now').hidden=!working;$('nowText').textContent=STEP[st.step]||'Working.';
+  say($('jmsg'),st.status==='paused'?OUT:'');
+  renderLog();
+  const vs=(st.versions||[]).filter(v=>v.n!==st.final);
+  if(st.status==='done'){
+    $('preview').hidden=false;$('tuneCard').hidden=true;$('shareCard').hidden=false;
+    $('link').value=`${location.origin}/c/${jobId}`;
+    if(shown!=='final')await show('final');
+  }else if(vs.length){
+    $('preview').hidden=false;
+    const latest=vs[vs.length-1].n;
+    // Follow the newest version unless the player picked an older one.
+    if(!shown||(prev&&shown===prevLatest(prev)&&shown!==latest)||(!prev))await show(latest);
+  }
+  versionTiles();
+  $('tuneCard').hidden=st.status!=='tuning';
+  if(st.status==='tuning'&&(!prev||prev.status!=='tuning')){buildSliders();busy=false;setButtons()}
+  if(working||st.status==='paused')poll=setTimeout(refresh,st.status==='paused'?30000:2500);
+}
+const prevLatest=p=>{const v=(p.versions||[]).filter(x=>x.n!==p.final);return v.length?v[v.length-1].n:0};
+function setButtons(){$('send').disabled=busy;$('polish').disabled=busy}
+
+async function act(kind){
+  if(busy||!st||st.status!=='tuning')return;
+  const payload={tune};
+  if(kind==='feedback'){
+    payload.text=$('fb').value.trim();
+    if(!payload.text){say($('tmsg'),'Say what to change first.');$('fb').focus();return}
+  }
+  busy=true;setButtons();say($('tmsg'),'');
+  let r,d=null;
+  try{r=await fetch(`/api/create/${jobId}/${kind}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});d=await r.json().catch(()=>null)}catch{}
+  if(!r||!r.ok){busy=false;setButtons();say($('tmsg'),(d&&d.error)||'No connection. The robots cannot hear you.');return}
+  if(kind==='feedback')$('fb').value='';
+  $('tuneCard').hidden=true;
+  window.scrollTo({top:0,behavior:'smooth'});
+  refresh();
 }
 
 async function go(){
   if(busy)return;
-  const text=prompt.value.trim();
-  if(!text){say('Describe a CAPTCHA first. We cannot build nothing. We tried.');prompt.focus();return}
-  say('');out.hidden=true;done.textContent='';solved=false;frame.removeAttribute('srcdoc');
-  loading(true);
-  let data=null,status=0;
-  try{
-    const r=await fetch('/api/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:text})});
-    status=r.status;
-    try{data=await r.json()}catch{data=null}
-  }catch{status=-1}
-  loading(false);
-  if(status===429){say((data&&data.error)||'Too many CAPTCHAs. Even the robots need a minute.');return}
-  if(!data||!data.html){
-    say(status===-1?'No connection. The robots cannot hear you.':((data&&data.error)||'The robots are not answering. Try again in a minute.'));
-    return;
-  }
-  frame.srcdoc=harden(String(data.html));
-  out.hidden=false;
-  build.textContent='REBUILD';
-  say('Solve it to prove you are human.','info');
-  out.scrollIntoView({behavior:'smooth',block:'start'});
+  const text=$('prompt').value.trim();
+  if(!text){say($('msg'),'Describe a CAPTCHA first. We cannot build nothing. We tried.');$('prompt').focus();return}
+  busy=true;$('build').disabled=true;say($('msg'),'Consulting the robots.','info');
+  let r,d=null;
+  try{r=await fetch('/api/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:text})});d=await r.json().catch(()=>null)}catch{}
+  busy=false;$('build').disabled=false;
+  if(!r){say($('msg'),'No connection. The robots cannot hear you.');return}
+  if(!r.ok||!d||!d.id){say($('msg'),(d&&d.error)||'The robots are not answering. Try again in a minute.');return}
+  say($('msg'),'');
+  start(d.id,true);
 }
 
-build.addEventListener('click',go);
-prompt.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))go()});
-$('again').addEventListener('click',()=>{
-  out.hidden=true;frame.removeAttribute('srcdoc');done.textContent='';say('');build.textContent='BUILD IT';
-  window.scrollTo({top:0,behavior:'smooth'});prompt.focus();
+function start(id,push){
+  jobId=id;st=null;shown=0;html='';spec=[];tune={};cache={};
+  if(push)history.pushState(null,'','/create/'+id);
+  refresh();
+}
+
+$('build').addEventListener('click',go);
+$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))go()});
+$('send').addEventListener('click',()=>act('feedback'));
+$('polish').addEventListener('click',()=>act('polish'));
+$('copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText($('link').value)}catch{$('link').select();document.execCommand('copy')}
+  $('copyIcon').innerHTML=CHECK_ICON;$('copyText').textContent='COPIED';
+  setTimeout(()=>{$('copyIcon').innerHTML=COPY_ICON;$('copyText').textContent='COPY'},1800);
 });
+$('again').addEventListener('click',()=>{location.href='/create'});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&jobId&&st&&['building','polishing','paused'].includes(st.status))refresh()});
 
 // Only the iframe we rendered may report a win.
 addEventListener('message',e=>{
-  if(e.source!==frame.contentWindow||out.hidden)return;
+  if(e.source!==$('frame').contentWindow)return;
   const d=e.data;
   if(!d||typeof d!=='object'||d.cyo!=='solved'||solved)return;
-  solved=true;
-  done.textContent='Verified. You beat your own CAPTCHA.';
-  say('');
+  solved=true;$('done').textContent='Verified. You beat your own CAPTCHA.';
 });
+
+const m=location.pathname.match(/^\/create\/([0-9a-f]{20})\/?$/);
+if(m)start(m[1],false);
 }
 </script>
 </body>

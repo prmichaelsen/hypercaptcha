@@ -4,9 +4,20 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   "ratelimits": [
-    { "name": "CREATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
     { "name": "CIRCLE_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
   ],
+  // Create-your-own: one CreateJob object per build job, one global SpendMeter.
+  "durable_objects": {
+    "bindings": [
+      { "name": "JOBS", "class_name": "CreateJob" },
+      { "name": "SPEND", "class_name": "SpendMeter" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["CreateJob", "SpendMeter"] }
+  ],
+  // Global create-your-own spend cap per UTC day, in dollars.
+  "vars": { "CREATE_DAILY_CAP_USD": "20" },
   "routes": [
     { "pattern": "captchapocalypse.com", "custom_domain": true },
     { "pattern": "www.captchapocalypse.com", "custom_domain": true },
