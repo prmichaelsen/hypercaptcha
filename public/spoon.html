@@ -1,0 +1,234 @@
+<!-- @scry.entry
+id: code.captchapocalypse-spoon-level~22ec966a
+kind: code
+summary: >
+  The live "Balance the egg" CAPTCHA level on captchapocalypse /
+  hypercaptcha: a three.js metal spoon with an egg rolling in the bowl.
+  The player keeps the egg in for 5 seconds, then presses VERIFY. On
+  phones the spoon follows the phone's tilt (DeviceOrientationEvent, iOS
+  permission asked from a Tap to start button, the starting orientation
+  counts as level); with no orientation events it falls back to dragging.
+  A hand wobble grows over time, a dropped egg splats on the table with a
+  dry reply and "You lasted N seconds", and a best time is kept for the
+  session. Opened directly at /spoon it is a full card; inside the game
+  (public/index.html) it hides its own header, message line and buttons
+  and talks over postMessage: posts {sp:1,ready}, {sp:1,say,c},
+  {sp:1,done,say,c:'ok'}; takes {spCmd:'verify'|'reload'|'audio'|'info'}.
+  Also: egg on a spoon, balance the egg, spoon three.js, phone
+  accelerometer, device orientation, tilt control, requestPermission,
+  iframe level, sp namespace, spCmd, captchapocalypse, hypercaptcha
+status: active
+weight: 0.5
+tags:
+  - "topic:absurd-captchas"
+  - "absurd-captchas"
+  - "scope:captchapocalypse"
+  - "captchapocalypse"
+  - "spoon"
+  - "threejs"
+rationale: >
+  Ships the approved 3D egg-on-a-spoon mock variant as a live level, kept
+  in its own page so the game loads one WebGL renderer only while the
+  level is on screen.
+applies: >
+  editing the spoon level, tuning egg balance difficulty, changing the sp
+  postMessage protocol, debugging phone tilt control in an iframe level
+depends_on:
+  - design.absurd-captcha-spoon-mock~d0981d03
+seeded_questions:
+  - "How does the spoon level tell the parent page it is done?"
+  - "captchapocalypse spoon.html postMessage sp spCmd"
+  - "How does the egg level use the phone accelerometer?"
+  - "deviceorientation requestPermission tap to start spoon"
+@scry.entry.end -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title data-brand-title>Captchapocalypse: prove you're human</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--card:light-dark(#fff,#1c1f2b);--cink:light-dark(#1d1f27,#eceef5);--muted:light-dark(#6b7080,#9aa0b4);--line:light-dark(#d9dce5,#353a4d);--head:#1a73e8;--acc:#ffcf33;--bad:#e5484d;--ok:#2fa36b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:light-dark(#f4f5f7,#15171c);color:var(--cink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:452px;margin:0 auto;padding:max(24px,12vh) 16px 48px}
+.card{background:var(--card);color:var(--cink);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12);border:1px solid var(--line);overflow:hidden}
+.hd{background:var(--head);color:#fff;padding:18px 20px}
+.hd small{display:block;font-size:14px;opacity:.9}
+.hd strong{display:block;font-size:22px;line-height:1.2;margin-top:2px}
+.hd em{display:block;font-size:13px;opacity:.85;font-style:normal;margin-top:6px}
+.bd{padding:14px;position:relative}
+.cwrap{position:relative}
+canvas{width:100%;aspect-ratio:1.2;border:1px solid var(--line);border-radius:4px;touch-action:none;display:block;user-select:none;-webkit-user-select:none;cursor:grab;background:light-dark(#fffdf5,#20232f)}
+canvas:active{cursor:grabbing}
+.prog{height:6px;border-radius:3px;background:var(--line);margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--ok)}
+.best{font-size:13px;color:var(--muted);margin-top:6px;min-height:20px}
+.msg{min-height:22px;padding:0 14px 10px;font-size:14px;font-weight:600}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}.msg.info{color:var(--muted)}
+.ft{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);padding:8px 10px}
+.ft .ib{width:44px;height:44px;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;border-radius:6px}
+.ft .ib:hover{background:rgba(127,127,127,.12)}
+.ft .sp{flex:1}
+.vb{background:var(--head);color:#fff;border:0;border-radius:3px;font:700 15px Inter,sans-serif;padding:0 22px;min-height:44px;cursor:pointer;letter-spacing:.03em}
+.vb:focus-visible,.ib:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.tap[hidden]{display:none}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.shake{animation:shake .25s 2}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+/* embedded in the live CAPTCHA card: only the play area shows; the parent owns the header, message line and buttons */
+body.embed{background:transparent;min-height:0;height:100vh;overflow:hidden}
+body.embed main{padding:0;max-width:none;height:100%}
+body.embed .card{box-shadow:none;border:0;border-radius:0;background:transparent;height:100%}
+body.embed .hd,body.embed .msg,body.embed .ft{display:none}
+body.embed .bd{padding:0;height:100%;display:flex;flex-direction:column}
+body.embed .cwrap{flex:1;min-height:0}
+body.embed canvas{aspect-ratio:auto;height:100%}
+</style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <div class="hd"><strong>Balance the egg</strong><em>Keep it in the spoon for five seconds.</em></div>
+    <div class="bd"><div class="cwrap"><canvas id="cv" aria-label="An egg in a spoon"></canvas><button class="vb tap" id="tap" hidden>Tap to start</button></div><div class="prog"><i id="bar"></i></div><div class="best" id="best"></div></div>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="ft">
+      <button class="ib" id="reload" aria-label="New challenge"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+      <button class="ib" id="audio" aria-label="Audio challenge"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></button>
+      <button class="ib" id="info" aria-label="Help"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></button>
+      <span class="sp"></span>
+      <button class="vb" id="verify">VERIFY</button>
+    </div>
+  </section>
+</main>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=id=>document.getElementById(id);
+const EMBED=window.parent!==window;if(EMBED)document.body.classList.add('embed');
+const tell=m=>{if(EMBED)window.parent.postMessage(Object.assign({sp:1},m),location.origin)};
+const cv=$('cv'),msg=$('msg'),bd=document.querySelector('.bd'),tapBtn=$('tap');
+const say=(t,c='bad')=>{msg.textContent=t;msg.className='msg '+c;if(c==='bad'){bd.classList.remove('shake');void bd.offsetWidth;bd.classList.add('shake')}tell({say:t,c})};
+const prog=f=>{$('bar').style.width=Math.max(0,Math.min(1,f))*100+'%'};
+let best=0;
+const lasted=t=>{if(t>best){best=t;$('best').textContent=`Best: ${t.toFixed(1)} s.`}return ` You lasted ${t.toFixed(1)} seconds.`};
+const FAILS=['That egg had a family.','The egg has been informed. Posthumously.','That was a free-range egg. It ranged.','Eggs do not bounce. You have now confirmed this.','The egg is fine. The egg is not fine.','Breakfast is ruined. Try again.'];
+let lastFail=-1;
+const failLine=()=>{let i;do{i=Math.floor(Math.random()*FAILS.length)}while(i===lastFail);lastFail=i;return FAILS[i]};
+
+const GR=25,KX=GR*.35/1.44,KZ=GR*.35/.7225,DAMP=1.2,SX=1.2,SZ=.85,LIM=.87,ER=.22,TABLE=-1.1;
+let g;
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
+const camera=new THREE.PerspectiveCamera(38,1.2,.1,50);camera.position.set(.4,2.3,3.9);camera.lookAt(-.45,-.35,0);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a60,.35));
+const sun=new THREE.DirectionalLight(0xffffff,1.2);sun.position.set(2,6,3);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4});scene.add(sun);
+const tableMat=new THREE.MeshStandardMaterial({roughness:.9,envMapIntensity:.25});
+const table=new THREE.Mesh(new THREE.PlaneGeometry(30,30),tableMat);table.rotation.x=-Math.PI/2;table.position.y=TABLE;table.receiveShadow=true;scene.add(table);
+const theme=()=>{const dk=matchMedia('(prefers-color-scheme: dark)').matches;scene.background=new THREE.Color(dk?0x20232f:0xfffdf5);scene.fog=new THREE.Fog(dk?0x20232f:0xfffdf5,4.5,11);tableMat.color.set(dk?0x4a3b2a:0xd8b78a)};
+theme();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+/* spoon */
+const metal=new THREE.MeshStandardMaterial({color:0xd5dae3,metalness:.9,roughness:.22,side:THREE.DoubleSide});
+const spoon=new THREE.Group();scene.add(spoon);
+const bowl=new THREE.Mesh(new THREE.SphereGeometry(1,64,24,0,Math.PI*2,Math.PI*.62,Math.PI*.38),metal);bowl.scale.set(SX,.35,SZ);bowl.castShadow=bowl.receiveShadow=true;spoon.add(bowl);
+const rimY=-.35*Math.cos(Math.PI*.38),rimR=Math.sin(Math.PI*.38);
+const rimG=new THREE.Group();rimG.scale.set(SX,1,SZ);rimG.position.y=rimY;spoon.add(rimG);
+const rim=new THREE.Mesh(new THREE.TorusGeometry(rimR,.025,10,80),metal);rim.rotation.x=Math.PI/2;rim.castShadow=true;rimG.add(rim);
+const handle=new THREE.Mesh(new THREE.BoxGeometry(3,.05,.2),metal);handle.position.set(-SX*rimR-1.42,rimY+.17,0);handle.rotation.z=-.12;handle.castShadow=true;spoon.add(handle);
+const knob=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.05,32),metal);knob.position.set(-SX*rimR-2.9,rimY+.35,0);knob.rotation.z=-.12;knob.scale.set(1.4,1,1);spoon.add(knob);
+/* egg */
+const eggMat=new THREE.MeshStandardMaterial({color:0xe8d2ae,roughness:.5,metalness:0,envMapIntensity:.6});
+const eggGeo=new THREE.SphereGeometry(ER,32,20);
+{const p=eggGeo.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i);p.setX(i,x*(x>0?1.45:1.2))}eggGeo.computeVertexNormals()}
+const egg=new THREE.Mesh(eggGeo,eggMat);egg.castShadow=true;scene.add(egg);
+let splat=null;
+function mkSplat(x,z){const grp=new THREE.Group();
+ const sh=new THREE.Shape();for(let i=0;i<=24;i++){const a=i/24*Math.PI*2,r=.42+Math.random()*.16*(i%24?1:0)+(i%24?0:.08);i?sh.lineTo(Math.cos(a)*r,Math.sin(a)*r):sh.moveTo(Math.cos(a)*r,Math.sin(a)*r)}
+ const white=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:0xfbfaf4,roughness:.3,transparent:true,opacity:.92}));white.rotation.x=-Math.PI/2;white.position.y=.005;grp.add(white);
+ const yolk=new THREE.Mesh(new THREE.SphereGeometry(.15,24,12),new THREE.MeshStandardMaterial({color:0xffb21f,roughness:.25}));yolk.scale.y=.45;yolk.position.set((Math.random()-.5)*.1,.02,(Math.random()-.5)*.1);grp.add(yolk);
+ for(let i=0;i<5;i++){const t=new THREE.Shape();t.moveTo(0,0);t.lineTo(.12,.03);t.lineTo(.04,.1);
+  const m=new THREE.Mesh(new THREE.ShapeGeometry(t),new THREE.MeshStandardMaterial({color:0xefe0c2,side:THREE.DoubleSide}));const a=Math.random()*6.28,r=.5+Math.random()*.25;
+  m.rotation.x=-Math.PI/2;m.rotation.z=Math.random()*6;m.position.set(Math.cos(a)*r,.01,Math.sin(a)*r);grp.add(m)}
+ grp.position.set(x,TABLE,z);scene.add(grp);return grp}
+/* phone tilt: touch devices with DeviceOrientationEvent; falls back to drag */
+const TOUCH=('ontouchstart' in window||navigator.maxTouchPoints>0)&&matchMedia('(pointer: coarse)').matches&&'DeviceOrientationEvent' in window;
+const T={mode:TOUCH?'ask':'drag',listening:false,b0:0,g0:0,beta:0,gamma:0,cal:false,last:0};
+tapBtn.hidden=!TOUCH;
+function onOri(e){if(e.beta==null||e.gamma==null)return;T.beta=e.beta;T.gamma=e.gamma;T.last=performance.now();if(!T.cal){T.b0=e.beta;T.g0=e.gamma;T.cal=true}}
+function fallback(){T.mode='drag';tapBtn.hidden=true;if(T.listening){removeEventListener('deviceorientation',onOri);T.listening=false}}
+tapBtn.onclick=async()=>{
+ tapBtn.hidden=true;T.cal=false;   /* the next reading counts as level */
+ if(T.mode==='ask'){
+  /* iOS answers granted or denied; desktop Chrome can answer 'prompt', so the 1 s event check decides */
+  try{if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()==='denied')return fallback()}catch(_){return fallback()}
+  addEventListener('deviceorientation',onOri);T.listening=true;T.mode='wait';const t0=performance.now();
+  setTimeout(()=>{if(T.last<t0)fallback();else T.mode='tilt'},1000)}
+ if(g.phase==='idle')g.phase='play'};
+const D2R=Math.PI/180,TMAX=.45;
+function reset(){if(splat){scene.remove(splat);splat=null}
+ g={phase:'idle',x:0,z:0,vx:0,vz:0,cx:0,cz:0,tx:0,tz:0,ax:0,az:0,t:0,held:0,drag:false,sx:0,sy:0,p1:Math.random()*6.28,p2:Math.random()*6.28,wx:0,wy:0,wz:0,wvx:0,wvy:0,wvz:0,wait:0};
+ egg.visible=true;prog(0);if(T.mode==='tilt')tapBtn.hidden=false}
+reset();
+const logical=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*360/r.width,(e.clientY-r.top)*300/r.height]};
+cv.addEventListener('pointerdown',e=>{if(T.mode!=='drag'||g.phase==='fall'||g.phase==='splat')return;cv.setPointerCapture(e.pointerId);const[x,y]=logical(e);g.drag=true;g.sx=x-g.cx/.004;g.sy=y-g.cz/.004;if(g.phase==='idle')g.phase='play'});
+cv.addEventListener('pointermove',e=>{if(!g.drag)return;const[x,y]=logical(e);g.cx=Math.max(-.45,Math.min(.45,(x-g.sx)*.004));g.cz=Math.max(-.45,Math.min(.45,(y-g.sy)*.004))});
+const up=()=>{g.drag=false};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+const n2=(x,z)=>(x/SX)**2+(z/SZ)**2;
+const localEgg=v=>{const y=-.35*Math.sqrt(Math.max(0,1-n2(g.x,g.z)))+ER;return v.set(g.x,y,g.z)};
+const tmp=new THREE.Vector3();
+function step(dt){
+ if(g.phase==='play'||g.phase==='won'||g.phase==='done'){
+  if(T.mode!=='drag'&&T.cal){const k=Math.min(1,dt*10),clampT=v=>Math.max(-TMAX,Math.min(TMAX,v));
+   g.cx+=(clampT((T.gamma-T.g0)*D2R)-g.cx)*k;g.cz+=(clampT((T.beta-T.b0)*D2R)-g.cz)*k}
+  else if(!g.drag){g.cx*=Math.exp(-4*dt);g.cz*=Math.exp(-4*dt)}
+  if(g.phase==='play'){g.t+=dt;const amp=.06+.18*Math.min(1,g.t/4);
+   g.ax=amp*(.75*Math.sin(2*Math.PI*g.t/2.3+g.p1)+.35*Math.sin(2*Math.PI*g.t/1.3+g.p2));
+   g.az=amp*.8*(.7*Math.sin(2*Math.PI*g.t/1.7+g.p2)+.4*Math.sin(2*Math.PI*g.t/2.9+g.p1))}
+  else{g.ax*=Math.exp(-3*dt);g.az*=Math.exp(-3*dt)}
+  g.tx=g.cx+g.ax;g.tz=g.cz+g.az;
+  g.vx+=(GR*Math.sin(g.tx)-KX*g.x-DAMP*g.vx)*dt;g.vz+=(GR*Math.sin(g.tz)-KZ*g.z-DAMP*g.vz)*dt;g.x+=g.vx*dt;g.z+=g.vz*dt;
+  if(n2(g.x,g.z)>LIM*LIM){
+   if(g.phase==='play'){spoon.rotation.set(g.tz,0,-g.tx);spoon.updateMatrixWorld();localEgg(tmp);spoon.localToWorld(tmp);
+    g.wx=tmp.x;g.wy=tmp.y;g.wz=tmp.z;{const n=Math.hypot(g.x,g.z)||1;g.wvx=g.vx*.6+g.x/n*1.8;g.wvz=g.vz*.6+g.z/n*1.8;g.wvy=.8}g.phase='fall';prog(0);return}
+   const k=LIM/Math.sqrt(n2(g.x,g.z));g.x*=k;g.z*=k;g.vx=g.vz=0}
+  if(g.phase==='play'){g.held+=dt;prog(g.held/5);if(g.held>=5){g.phase='won';prog(1);lasted(5);say('The egg stayed in. It never knew it was in danger. Press VERIFY.','ok')}}
+ }else if(g.phase==='fall'){g.wvy-=14*dt;g.wx+=g.wvx*dt;g.wy+=g.wvy*dt;g.wz+=g.wvz*dt;egg.rotation.x+=g.wvz*dt*3;egg.rotation.z-=g.wvx*dt*3;
+  if(g.wy<=TABLE+ER*.6){egg.visible=false;splat=mkSplat(g.wx,g.wz);g.phase='splat';g.wait=1.8;say(failLine()+lasted(g.held))}}
+ else if(g.phase==='splat'){g.wait-=dt;if(g.wait<=0)reset()}
+}
+function draw(){
+ const r=cv.getBoundingClientRect(),w=Math.round(r.width),h=Math.round(r.height);
+ if(w&&h&&(renderer.domElement.width!==Math.round(w*renderer.getPixelRatio())||renderer.domElement.height!==Math.round(h*renderer.getPixelRatio()))){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+ spoon.rotation.set(g.tz,0,-g.tx);spoon.updateMatrixWorld();
+ if(g.phase==='fall')egg.position.set(g.wx,g.wy,g.wz);
+ else if(g.phase!=='splat'){localEgg(tmp);spoon.localToWorld(tmp);egg.position.copy(tmp);egg.rotation.set(spoon.rotation.x+g.z/ER*.6,0,spoon.rotation.z-g.x*.4)}
+ renderer.render(scene,camera)}
+
+/* buttons: the same ids the parent's commands click */
+$('verify').onclick=()=>{
+ if(g.phase==='won'||g.phase==='done'){g.phase='done';const t='Verified. You may now put the spoon down. Slowly.';msg.textContent=t;msg.className='msg ok';tell({done:1,say:t,c:'ok'})}
+ else if(g.phase==='fall'||g.phase==='splat')say('There is no egg to verify.');
+ else say('Not yet. The egg needs five seconds of stability. Same as everyone.')};
+$('reload').onclick=()=>{if(g.phase==='done')return;const t=g.phase==='play'?g.held:0;reset();say('New egg. Do not get attached.'+(t?lasted(t):''),'info')};
+$('audio').onclick=()=>say('Audio challenge: a faint crunch. Not available.','info');
+$('info').onclick=()=>say('Help: tilt toward where you want the egg to go. Or away from it. One of those.','info');
+addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.spCmd){const b=$(e.data.spCmd);if(b)b.click()}});
+window.__spoon={get g(){return g},T};
+let prev=performance.now();
+renderer.setAnimationLoop(now=>{const dt=Math.min(.05,(now-prev)/1000);prev=now;for(let i=0;i<4;i++)step(dt/4);draw()});
+tell({ready:1});
+</script>
+</body>
+</html>

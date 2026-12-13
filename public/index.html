@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>/* temporary test link: /?try=sandwich opens the 3D sandwich level; remove later. /?try=create opens create-your-own. */{const t=new URLSearchParams(location.search).get("try");if(t==="sandwich")location.replace("/sandwich");else if(t==="create")location.replace("/create")}</script>
+<script>/* temporary test link: /?try=sandwich opens the 3D sandwich level; remove later. /?try=create opens create-your-own. /?try=spoon starts the game at the egg-and-spoon level (handled by the engine below). */{const t=new URLSearchParams(location.search).get("try");if(t==="sandwich")location.replace("/sandwich");else if(t==="create")location.replace("/create")}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title data-brand-title>Captchapocalypse: prove you're human</title>
@@ -359,6 +359,17 @@ const L=[
   state.cmd=id=>{const f=$('sf');if(f&&f.contentWindow)f.contentWindow.postMessage({shCmd:id},location.origin)}},
  /* the answer box is inside the iframe: ask it to check; it answers with done (then pass) or a reply */
  c(){if(state.done)return true;state.cmd('verify');return null}},
+{ id:'spoon',s:'',t:'Balance the egg',e:'Keep it in the spoon for five seconds.',
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:10/10.4;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="pf" src="/spoon" title="Spoon" allow="accelerometer; gyroscope"></iframe></div>`;
+  const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.sp)return;
+   if(e.data.ready){const f=$('pf');if(f)f.classList.add('on');return}
+   if(e.data.done){state.done=1;pass(e.data.say||'Verified.');return}
+   if(e.data.say!=null)say(e.data.say,e.data.c||'bad')};
+  addEventListener('message',on);const shown=setTimeout(()=>{const f=$('pf');if(f)f.classList.add('on')},8000);
+  state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
+  state.cmd=id=>{const f=$('pf');if(f&&f.contentWindow)f.contentWindow.postMessage({spCmd:id},location.origin)}},
+ /* the egg's state lives in the iframe: ask it to check; it answers with done (then pass) or a reply */
+ c(){if(state.done)return true;state.cmd('verify');return null}},
 { s:'Stillness check',t:'Press and hold. Do not move.',e:'Robots twitch. Humans are calm, apparently.',noVerify:1,
  r(){bd.innerHTML=`<div class="still" id="st"><div><svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="#d9dce5" stroke-width="10"/><circle id="rg" cx="60" cy="60" r="50" fill="none" stroke="#1a73e8" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/></svg><div id="stt">Press and hold here for 4 seconds</div></div></div>`;
   const st=$('st');let t0=0,p0=null,raf=0;
@@ -528,6 +539,8 @@ bd.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[ty
 $('reload').onclick=()=>{if(state.cmd)return state.cmd('reload');show();if(lv<3)return;say('New challenge loaded. It is the same challenge.','info')};
 $('audio').onclick=()=>state.cmd?state.cmd('audio'):lv<3?say('Audio challenge is not available.','info'):say(['Audio challenge: please hum the traffic light.','Audio challenge: whisper the word "bread" until it stops sounding real.','Audio challenge: the sloth will now say the answer. Please wait four to six business days.'][lv%3],'info');
 $('info').onclick=()=>state.cmd?state.cmd('info'):lv<3?say(lv===2?'Type the characters in the image, then click Verify.':'Select each image that contains the object described, then click Verify.','info'):say('Help: we cannot tell you how to be human. That is the whole point.','info');
+/* /?try=spoon: start at the egg-and-spoon level */
+if(new URLSearchParams(location.search).get('try')==='spoon'){const i=L.findIndex(l=>l.id==='spoon');if(i>=0)lv=i}
 show();
 }
 </script>
