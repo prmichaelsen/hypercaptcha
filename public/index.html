@@ -154,7 +154,7 @@ const A={
  sponge:`${sky('#e8eff5')}<rect x="18" y="34" width="64" height="38" rx="5" fill="#f2d14c"/><rect x="18" y="62" width="64" height="10" fill="#3a9a4f"/><circle cx="34" cy="46" r="3" fill="#c9a72a"/><circle cx="54" cy="42" r="2.5" fill="#c9a72a"/><circle cx="66" cy="52" r="3.5" fill="#c9a72a"/>`,
  toast:`${sky('#f6ead8')}<path d="M24 82V44c-10 0-10-22 8-22h36c18 0 18 22 8 22v38z" fill="#c4813b"/><path d="M30 76V46c-6-2-4-18 6-18h28c10 0 12 16 6 18v30z" fill="#f2d29b"/>`,
  bagel:`${sky('#f6ead8')}<circle cx="50" cy="52" r="32" fill="#c98a3d"/><circle cx="50" cy="52" r="10" fill="#f6ead8"/><circle cx="36" cy="40" r="1.6" fill="#fff"/><circle cx="60" cy="34" r="1.6" fill="#fff"/><circle cx="66" cy="62" r="1.6" fill="#fff"/>`,
- pillow:`${sky('#e8eff5')}<path d="M16 34q34-10 68 0q6 18 0 36q-34 10-68 0q-6-18 0-36z" fill="#fff" stroke="#c9cfd8" stroke-width="2"/>`,
+ corgi:`${sky('#f6ead8')}<rect x="36" y="70" width="11" height="16" rx="5" fill="#e0863a"/><rect x="57" y="70" width="11" height="16" rx="5" fill="#e0863a"/><ellipse cx="41.5" cy="85" rx="6.5" ry="3.2" fill="#fff7ee"/><ellipse cx="62.5" cy="85" rx="6.5" ry="3.2" fill="#fff7ee"/><ellipse cx="54" cy="54" rx="31" ry="24" fill="#e8913f"/><path d="M54 76C40 73 31 63 35 52C38 44 48 44 54 51C60 44 70 44 73 52C77 63 68 73 54 76Z" fill="#fff7ee"/><path d="M54 54V71" stroke="#e7d6c2" stroke-width="1.6" stroke-linecap="round"/><path d="M11 32L13 13L24 26Z" fill="#e8913f"/><path d="M14 28L15 18L21 26Z" fill="#f4a7a3"/><path d="M27 25L36 11L39 30Z" fill="#e8913f"/><path d="M30 25L35 16L36 28Z" fill="#f4a7a3"/><ellipse cx="25" cy="36" rx="15" ry="13" fill="#e8913f"/><path d="M25 24C22 30 21 35 22 38H28C29 35 28 30 25 24Z" fill="#fff7ee"/><ellipse cx="25" cy="43" rx="10" ry="7.5" fill="#fff7ee"/><circle cx="18.5" cy="34.5" r="2.1" fill="#2a1a12"/><circle cx="31.5" cy="34.5" r="2.1" fill="#2a1a12"/><circle cx="19.1" cy="33.8" r=".7" fill="#fff"/><circle cx="32.1" cy="33.8" r=".7" fill="#fff"/><ellipse cx="25" cy="39.5" rx="2.8" ry="2" fill="#2a1a12"/><path d="M18.5 43Q25 52 31.5 43Z" fill="#5a2418"/><path d="M21.6 46.4Q25 55 28.4 46.4Q25 47.6 21.6 46.4Z" fill="#f06a7a"/><path d="M18 42.6Q21.5 44.5 25 42.2Q28.5 44.5 32 42.6" stroke="#2a1a12" stroke-width="1" fill="none" stroke-linecap="round"/>`,
  bot:(c)=>`${sky('#e8eff5')}<rect x="48" y="10" width="4" height="12" fill="#555"/><circle cx="50" cy="10" r="4" fill="#e5484d"/><rect x="26" y="22" width="48" height="38" rx="8" fill="${c}"/><circle cx="40" cy="40" r="6" fill="#fff"/><circle cx="60" cy="40" r="6" fill="#fff"/><circle cx="40" cy="40" r="2.5" fill="#222"/><circle cx="60" cy="40" r="2.5" fill="#222"/><rect x="38" y="50" width="24" height="4" rx="2" fill="#222"/><rect x="30" y="62" width="40" height="30" rx="6" fill="${c}"/>`
 };
 
@@ -205,13 +205,13 @@ const L=[
   if(!v)return 'Please type the characters.';
   return 'Please try again.'}},
 { /* 5 */ s:'Select all images of',t:'bread',e:'',
- k:['loaf','cat','brick','baguette','sponge','toast','bagel','pillow','loaf'],
+ k:['loaf','cat','brick','baguette','sponge','toast','bagel','corgi','loaf'],
  r(){tiles(this.k)},
  c(){const s=state.sel,want=[0,3,5,6,8];
   if(s.has(1))return 'That is Gerald. Gerald is a cat. Gerald is hurt.';
   if(s.has(2))return 'That is a brick. Common mistake. Do not eat it.';
   if(s.has(4))return 'That is a kitchen sponge. It has the texture of bread and none of the virtues.';
-  if(s.has(7))return 'That is a pillow. You were thinking about naps, not bread.';
+  if(s.has(7))return 'That is a corgi. We understand the confusion.';
   return want.every(i=>s.has(i))?true:'Some bread went unselected. The bread noticed.'}},
 { /* 6 */ s:'Rotate the animal until it is',t:'upright',e:'Use the slider.',
  r(){/* the slider turns the sloth along a wavy curve: speed swings between 0.2x and 1.8x, always forward,
@@ -412,6 +412,17 @@ const L=[
    msg.textContent='';msg.className='msg'};
   $('tck').onclick=toggle;$('tck').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle()}}},
  c(){if(!state.on)return 'You have not accepted the terms of service.';pass('You read the terms. Nobody reads the terms. Human, but deeply unusual.');return null}},
+{ s:'',t:'Whack 5 moles',e:'Tap each mole when it pops up. Moles only.',
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:6/5"><div class="spinner" aria-label="Loading"></div><iframe id="wf" src="/whackamole?embed=1" title="Whack-a-mole lawn"></iframe></div>`;
+  state.hits=0;
+  const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.wm)return;
+   if(e.data.ready){const f=$('wf');if(f)f.classList.add('on');return}
+   if(e.data.hits!=null)state.hits=e.data.hits;if(e.data.done)state.done=1;
+   if(e.data.say!=null){msg.textContent=e.data.say;msg.className='msg '+(e.data.c||'bad')}};
+  addEventListener('message',on);const shown=setTimeout(()=>{const f=$('wf');if(f)f.classList.add('on')},8000);
+  state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
+  state.cmd=id=>{const f=$('wf');if(f&&f.contentWindow)f.contentWindow.postMessage({wmCmd:id},location.origin)}},
+ c(){return state.done?true:state.hits?`Not enough moles. ${state.hits} of 5 whacked.`:'Not enough moles. You have whacked none.'}},
 { s:'Maintenance check',t:'Click the broken bulb',e:'One of these lights does not work.',noVerify:1,
  r(){const n=12,bad=Math.floor(Math.random()*n);const slow=shuffle([...Array(n).keys()].filter(i=>i!==bad)).slice(0,3);const w=360,gap=w/(n+1);
   const bulbs=Array.from({length:n},(_,i)=>{const x=gap*(i+1),y=40+Math.sin(i/(n-1)*Math.PI)*36;
