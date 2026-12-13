@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title data-brand-title>Captchapocalypse: prove you're human</title>
+<meta property="og:title" content="Captchapocalypse: prove you're human" data-brand-og>
+<meta property="og:type" content="website">
+<meta name="description" content="Twelve CAPTCHA checks, each one slightly less reasonable than the last.">
+<meta property="og:description" content="Twelve CAPTCHA checks, each one slightly less reasonable than the last.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#2440c8;--bg2:#1a2f99;--ink:#fff;--card:light-dark(#fff,#1c1f2b);--cink:light-dark(#1d1f27,#eceef5);--muted:light-dark(#6b7080,#9aa0b4);--line:light-dark(#d9dce5,#353a4d);--head:#1a73e8;--acc:#ffcf33;--bad:#e5484d;--ok:#2fa36b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--bg:#14205f;--bg2:#0e1747}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(circle at 20% 10%,var(--bg) 0,var(--bg2) 80%) fixed;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:1100px;margin:0 auto;padding:28px 16px 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:40px;align-items:center}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:20px}}
+.brand{font:700 20px Fredoka,sans-serif;color:var(--acc);margin:0 0 6px}
+h1{font:700 clamp(36px,6vw,58px)/1.02 Fredoka,sans-serif;margin:0 0 14px}
+.lede{font-size:17px;max-width:34em;opacity:.9;margin:0 0 22px}
+.meter{background:rgba(255,255,255,.14);border-radius:12px;padding:14px 16px;max-width:420px}
+.meter b{font:700 30px Fredoka,sans-serif;color:var(--acc)}
+.bar{height:10px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .6s}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.steps span{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.15);display:grid;place-items:center;font-size:12px;font-weight:700}
+.steps span.d{background:var(--acc);color:#1a2f99}.steps span.c{outline:2px solid var(--acc)}
+.card{background:var(--card);color:var(--cink);border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden}
+.hd{background:var(--head);color:#fff;padding:18px 20px}
+.hd small{display:block;font-size:14px;opacity:.9}
+.hd strong{display:block;font-size:22px;line-height:1.2;margin-top:2px}
+.hd em{display:block;font-size:13px;opacity:.85;font-style:normal;margin-top:6px}
+.bd{padding:14px;min-height:300px;position:relative}
+.ft{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);padding:8px 10px}
+.ft .ib{width:44px;height:44px;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;border-radius:6px}
+.ft .ib:hover{background:rgba(127,127,127,.12)}
+.ft .sp{flex:1}
+.vb{background:var(--head);color:#fff;border:0;border-radius:3px;font:700 15px Inter,sans-serif;padding:0 22px;min-height:44px;cursor:pointer;letter-spacing:.03em}
+.vb:focus-visible,.ib:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.msg{min-height:22px;padding:0 14px 10px;font-size:14px;font-weight:600}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}.msg.info{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tile{position:relative;aspect-ratio:1;border:0;padding:0;cursor:pointer;background:#cfe3f5;overflow:hidden;transition:transform .12s}
+.tile svg{width:100%;height:100%;display:block}
+.tile.on{transform:scale(.86)}
+.tile.on::after{content:"";position:absolute;left:6px;top:6px;width:24px;height:24px;border-radius:50%;background:var(--head) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/16px no-repeat}
+.ck{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:4px;padding:18px 16px;background:light-dark(#f9f9f9,#232737);font-size:17px}
+.box{width:30px;height:30px;border:2px solid #c1c1c1;border-radius:3px;background:var(--card);cursor:pointer;display:grid;place-items:center;padding:0;flex:none}
+.spin{width:30px;height:30px;border:4px solid #c8d7f5;border-top-color:var(--head);border-radius:50%;animation:r .8s linear infinite;flex:none}
+@keyframes r{to{transform:rotate(360deg)}}
+.arena{position:relative;height:270px;border:1px dashed var(--line);border-radius:4px;overflow:hidden}
+.runner{position:absolute;display:flex;align-items:center;gap:10px;transition:left .18s,top .18s;font-size:16px;white-space:nowrap}
+input[type=text],input[type=number],textarea{font:16px Inter,sans-serif;width:100%;padding:12px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--cink)}
+textarea{min-height:110px;resize:vertical}
+.stage{display:grid;place-items:center;background:#cfe3f5;border-radius:4px;overflow:hidden}
+.row{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.rb{min-width:52px;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--cink);border-radius:4px;cursor:pointer;display:grid;place-items:center}
+.slot{position:relative;height:150px;border-radius:4px;overflow:hidden;background:linear-gradient(160deg,#9fd0ff,#ffe2a8)}
+input[type=range]{width:100%;height:44px;accent-color:var(--head)}
+.hold{width:100%;min-height:120px;border:0;border-radius:8px;background:var(--head);color:#fff;font:700 20px Fredoka,sans-serif;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;position:relative;overflow:hidden}
+.hold.down{background:#0f5bc4}
+canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border:1px solid var(--line);border-radius:4px;touch-action:none;display:block}
+.log{font:14px/1.6 Inter,sans-serif;color:var(--muted);margin-top:10px;min-height:70px}
+.log div{animation:fi .3s}
+@keyframes fi{from{opacity:0;transform:translateY(4px)}}
+.end{text-align:center;padding:10px 6px}
+.end h2{font:700 30px Fredoka,sans-serif;margin:6px 0}
+.end p{margin:6px 0 14px;color:var(--muted)}
+.cert{border:2px dashed var(--line);border-radius:8px;padding:12px;margin:12px 0;font-size:14px;text-align:left}
+.cert b{color:var(--cink)}
+.bee{animation:var(--a) var(--d) ease-in-out infinite alternate}
+@keyframes b1{to{transform:translate(160px,40px)}}@keyframes b2{to{transform:translate(-120px,70px)}}
+@keyframes b3{to{transform:translate(90px,-60px)}}@keyframes b4{to{transform:translate(-170px,-30px)}}
+@keyframes b5{to{transform:translate(60px,90px)}}@keyframes b6{to{transform:translate(-50px,-80px)}}
+@keyframes peek{0%,70%{transform:translate(0,0)}85%,100%{transform:translate(-26px,-6px)}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.shake{animation:shake .25s 2}
+footer{grid-column:1/-1;font-size:13px;opacity:.7}
+@media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <p class="brand" data-brand>Captchapocalypse</p>
+    <h1>Prove you're human.</h1>
+    <p class="lede">Twelve checks stand between you and the website. Each one is slightly less reasonable than the last. Most people give up around the bees.</p>
+    <div class="meter">
+      <div>Our confidence that you are human</div>
+      <b id="conf">92%</b>
+      <div class="bar"><i id="confbar" style="width:92%"></i></div>
+      <div class="steps" id="steps"></div>
+    </div>
+  </section>
+  <section class="card" id="card">
+    <div class="hd" id="hd"></div>
+    <div class="bd" id="bd"></div>
+    <div class="msg" id="msg"></div>
+    <div class="ft">
+      <button class="ib" id="reload" aria-label="New challenge"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+      <button class="ib" id="audio" aria-label="Audio challenge"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></button>
+      <button class="ib" id="info" aria-label="Help"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></button>
+      <span class="sp"></span>
+      <button class="vb" id="verify">VERIFY</button>
+    </div>
+  </section>
+  <footer>A parody. No data leaves this page, and no robots were harmed. One bee was mildly inconvenienced.</footer>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const hd=$('hd'),bd=$('bd'),msg=$('msg'),vb=$('verify');
+let lv=0,state={};
+const say=(t,c='bad')=>{msg.textContent=t;msg.className='msg '+c;if(c==='bad'){bd.classList.remove('shake');void bd.offsetWidth;bd.classList.add('shake')}};
+
+/* ---------- art ---------- */
+const sky=(c='#cfe3f5')=>`<rect width="100" height="100" fill="${c}"/>`;
+const A={
+ light:`${sky()}<rect x="47" y="55" width="6" height="45" fill="#555"/><rect x="36" y="12" width="28" height="48" rx="5" fill="#2b2b2b"/><circle cx="50" cy="22" r="6" fill="#e5484d"/><circle cx="50" cy="36" r="6" fill="#5c4a12"/><circle cx="50" cy="50" r="6" fill="#1e4d32"/>`,
+ lightg:`${sky('#d7e8d0')}<rect x="20" y="70" width="80" height="30" fill="#8a8f98"/><rect x="62" y="35" width="5" height="40" fill="#555"/><rect x="54" y="8" width="22" height="34" rx="4" fill="#2b2b2b"/><circle cx="65" cy="16" r="4" fill="#5a1d1f"/><circle cx="65" cy="25" r="4" fill="#5c4a12"/><circle cx="65" cy="34" r="4" fill="#33d17a"/>`,
+ tomato:`${sky('#f3e6d4')}<rect x="48" y="10" width="4" height="85" fill="#4f7f2e"/><circle cx="50" cy="24" r="10" fill="#e5484d"/><circle cx="50" cy="46" r="10" fill="#e55a3a"/><circle cx="50" cy="68" r="10" fill="#d9442f"/><path d="M45 15l5 4 5-4M45 37l5 4 5-4M45 59l5 4 5-4" stroke="#2f6b1f" stroke-width="2" fill="none"/>`,
+ tree:`${sky()}<rect x="45" y="60" width="10" height="40" fill="#7a4e2d"/><circle cx="50" cy="45" r="26" fill="#3d9a4f"/><circle cx="36" cy="38" r="12" fill="#4db05f"/>`,
+ car:`${sky()}<rect x="0" y="80" width="100" height="20" fill="#8a8f98"/><path d="M14 72h72v-12l-12-14H34L22 60H14z" fill="#e8a33b"/><rect x="36" y="49" width="14" height="10" fill="#bfe1ff"/><rect x="54" y="49" width="14" height="10" fill="#bfe1ff"/><circle cx="30" cy="74" r="8" fill="#222"/><circle cx="70" cy="74" r="8" fill="#222"/>`,
+ hydrant:`${sky()}<rect x="0" y="86" width="100" height="14" fill="#8a8f98"/><rect x="38" y="40" width="24" height="48" rx="4" fill="#d8352a"/><rect x="30" y="54" width="40" height="10" rx="4" fill="#d8352a"/><path d="M38 40a12 12 0 0 1 24 0z" fill="#b62a20"/>`,
+ crow:`${sky()}<rect x="0" y="62" width="100" height="4" fill="#555"/><ellipse cx="50" cy="50" rx="16" ry="12" fill="#222"/><circle cx="62" cy="42" r="8" fill="#222"/><path d="M69 42l9 3-9 2z" fill="#e8a33b"/><circle cx="64" cy="40" r="1.6" fill="#fff"/>`,
+ loaf:`${sky('#f6ead8')}<path d="M14 78V52c0-18 72-18 72 0v26z" fill="#c98a3d"/><path d="M30 44l6 8M48 40l6 8M66 44l6 8" stroke="#8a5a22" stroke-width="3"/>`,
+ cat:`${sky('#f6ead8')}<path d="M14 80V56c0-20 72-20 72 0v24z" fill="#d79b4f"/><path d="M28 42l4-14 10 10M72 42l-4-14-10 10" fill="#d79b4f"/><circle cx="40" cy="54" r="3" fill="#222"/><circle cx="60" cy="54" r="3" fill="#222"/><path d="M47 62l3 3 3-3M30 62h-12M30 66h-12M70 62h12M70 66h12" stroke="#222" stroke-width="1.5" fill="none"/>`,
+ brick:`${sky('#e8e4df')}<rect x="14" y="36" width="72" height="34" fill="#b2452f"/><path d="M14 53h72M50 36v17M32 53v17M68 53v17" stroke="#e8e4df" stroke-width="3"/>`,
+ baguette:`${sky('#f6ead8')}<rect x="10" y="42" width="84" height="20" rx="10" fill="#d49a4a" transform="rotate(-30 50 52)"/><path d="M30 66l8-10M44 58l8-10M58 50l8-10" stroke="#8a5a22" stroke-width="3"/>`,
+ sponge:`${sky('#e8eff5')}<rect x="18" y="34" width="64" height="38" rx="5" fill="#f2d14c"/><rect x="18" y="62" width="64" height="10" fill="#3a9a4f"/><circle cx="34" cy="46" r="3" fill="#c9a72a"/><circle cx="54" cy="42" r="2.5" fill="#c9a72a"/><circle cx="66" cy="52" r="3.5" fill="#c9a72a"/>`,
+ toast:`${sky('#f6ead8')}<path d="M24 82V44c-10 0-10-22 8-22h36c18 0 18 22 8 22v38z" fill="#c4813b"/><path d="M30 76V46c-6-2-4-18 6-18h28c10 0 12 16 6 18v30z" fill="#f2d29b"/>`,
+ bagel:`${sky('#f6ead8')}<circle cx="50" cy="52" r="32" fill="#c98a3d"/><circle cx="50" cy="52" r="10" fill="#f6ead8"/><circle cx="36" cy="40" r="1.6" fill="#fff"/><circle cx="60" cy="34" r="1.6" fill="#fff"/><circle cx="66" cy="62" r="1.6" fill="#fff"/>`,
+ pillow:`${sky('#e8eff5')}<path d="M16 34q34-10 68 0q6 18 0 36q-34 10-68 0q-6-18 0-36z" fill="#fff" stroke="#c9cfd8" stroke-width="2"/>`,
+ bot:(c)=>`${sky('#e8eff5')}<rect x="48" y="10" width="4" height="12" fill="#555"/><circle cx="50" cy="10" r="4" fill="#e5484d"/><rect x="26" y="22" width="48" height="38" rx="8" fill="${c}"/><circle cx="40" cy="40" r="6" fill="#fff"/><circle cx="60" cy="40" r="6" fill="#fff"/><circle cx="40" cy="40" r="2.5" fill="#222"/><circle cx="60" cy="40" r="2.5" fill="#222"/><rect x="38" y="50" width="24" height="4" rx="2" fill="#222"/><rect x="30" y="62" width="40" height="30" rx="6" fill="${c}"/>`
+};
+const svg=(s,vb='0 0 100 100')=>`<svg viewBox="${vb}" aria-hidden="true">${s}</svg>`;
+const sloth=`<rect x="0" y="0" width="200" height="200" fill="#cfe9d0"/><rect x="0" y="34" width="200" height="12" rx="6" fill="#7a4e2d"/>
+<path d="M70 46v30M130 46v30" stroke="#8b6b4a" stroke-width="10" stroke-linecap="round"/>
+<ellipse cx="100" cy="100" rx="48" ry="34" fill="#9b7b58"/>
+<circle cx="100" cy="148" r="28" fill="#9b7b58"/><ellipse cx="100" cy="152" rx="20" ry="16" fill="#e8d4b4"/>
+<ellipse cx="91" cy="150" rx="6" ry="4" fill="#4a3424"/><ellipse cx="109" cy="150" rx="6" ry="4" fill="#4a3424"/>
+<circle cx="91" cy="150" r="1.6" fill="#fff"/><circle cx="109" cy="150" r="1.6" fill="#fff"/>
+<ellipse cx="100" cy="158" rx="3" ry="2" fill="#4a3424"/><path d="M94 162q6 -4 12 0" stroke="#4a3424" stroke-width="2" fill="none"/>`;
+const bee=`<g><ellipse cx="0" cy="0" rx="11" ry="8" fill="#f5c518"/><path d="M-3-7.5v15M3-7.5v15" stroke="#222" stroke-width="3"/><ellipse cx="-2" cy="-10" rx="6" ry="4" fill="#d9f0ff" opacity=".85"/><ellipse cx="5" cy="-9" rx="5" ry="3.5" fill="#d9f0ff" opacity=".85"/><circle cx="10" cy="-1" r="1.4" fill="#222"/></g>`;
+
+/* ---------- tile helper ---------- */
+function tiles(list,{multi=true}={}){
+ state.sel=new Set();
+ bd.innerHTML=`<div class="grid">${list.map((k,i)=>`<button class="tile" data-i="${i}" aria-label="tile ${i+1}" aria-pressed="false">${svg(typeof k==='function'?k():A[k]||k)}</button>`).join('')}</div>`;
+ bd.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{const i=+t.dataset.i;
+  if(state.sel.has(i))state.sel.delete(i);else state.sel.add(i);
+  t.classList.toggle('on');t.setAttribute('aria-pressed',state.sel.has(i))});
+}
+
+/* ---------- levels ---------- */
+const L=[
+{ /* 1 */ s:'Before we begin',t:'Confirm you are not a robot',e:'This is the normal one. Enjoy it.',noVerify:1,
+ r(){bd.innerHTML=`<div class="ck"><button class="box" id="c1" aria-label="I'm not a robot"></button><span>I'm not a robot</span></div>`;
+  $('c1').onclick=()=>{const b=$('c1');b.outerHTML='<div class="spin" id="c1"></div>';
+   setTimeout(()=>{$('c1').outerHTML=`<div class="box" style="border-color:var(--ok)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2fa36b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>`;
+    say('Suspiciously smooth click. A few more checks.','info');setTimeout(next,1400)},1300)}}},
+{ /* 2 */ s:'Select all images with',t:'traffic lights',e:'If there are none, click verify.',
+ k:['tree','light','car','tomato','hydrant','lightg','crow','light','car'],
+ r(){tiles(this.k)},
+ c(){const want=[1,5,7];const s=state.sel;
+  if(s.has(3))return 'Tile 4 is three tomatoes on a stick. Please be serious.';
+  if(want.every(i=>s.has(i))&&s.size===3)return true;
+  if(s.has(6))return 'That crow is standing on a wire. It is not a traffic light, though it does stop traffic emotionally.';
+  return 'Please try again. Some traffic lights remain unselected, or some selected things are not lights.'}},
+{ /* 3 */ s:'Type the characters you see',t:'Case sensitive. Spirit sensitive.',e:'',
+ r(){bd.innerHTML=`<div class="stage" style="background:#eef0e6;padding:10px">${svg(`<defs><filter id="w"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></defs>
+  <g filter="url(#w)"><text x="20" y="72" font-family="Georgia,serif" font-size="46" font-style="italic" fill="#333" transform="rotate(-4 120 60)">fl<tspan fill="#2a5db0" dy="-6">u</tspan><tspan dy="8">mp</tspan>h</text>
+  <path d="M8 60q60-30 120 4t110-10" stroke="#333" stroke-width="2.5" fill="none"/></g>`,'0 0 250 110')}</div>
+  <div style="margin-top:12px"><label for="t3" style="font-size:14px;color:var(--muted)">Characters</label><input id="t3" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`},
+ c(){const v=$('t3').value.trim().toLowerCase();
+  if(v==='flumph')return true;
+  if(!v)return 'You typed nothing. Bold, but no.';
+  return `"${v.slice(0,20)}" is incorrect. Three of our four test pigeons got this one.`}},
+{ /* 4 */ s:'Check the box',t:'It is just a box',e:'The box is a little shy.',noVerify:1,
+ r(){state.d=0;bd.innerHTML=`<div class="arena" id="ar"><div class="runner" id="ru" style="left:30%;top:42%"><button class="box" id="c4" aria-label="I'm not a robot"></button><span>I'm not a robot</span></div></div>`;
+  const ru=$('ru'),ar=$('ar'),lines=['nope','not today','too slow','I saw that','almost','ok fine'];
+  const dodge=e=>{if(state.d>=6)return false;
+   const w=ar.clientWidth-ru.offsetWidth-8,h=ar.clientHeight-ru.offsetHeight-8;
+   ru.style.left=Math.max(4,Math.random()*w)+'px';ru.style.top=Math.max(4,Math.random()*h)+'px';
+   say(lines[state.d++],'info');return true};
+  ru.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')dodge()});
+  $('c4').addEventListener('pointerdown',e=>{if(dodge())e.preventDefault()});
+  $('c4').onclick=()=>{if(state.d<6)return;
+   $('c4').innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2fa36b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+   say('The box is tired. You win this round.','ok');setTimeout(next,1300)}}},
+{ /* 5 */ s:'Select all images of',t:'bread',e:'Only bread. We will know.',
+ k:['loaf','cat','brick','baguette','sponge','toast','bagel','pillow','loaf'],
+ r(){tiles(this.k)},
+ c(){const s=state.sel,want=[0,3,5,6,8];
+  if(s.has(1))return 'That is Gerald. Gerald is a cat. Gerald is hurt.';
+  if(s.has(2))return 'That is a brick. Common mistake. Do not eat it.';
+  if(s.has(4))return 'That is a kitchen sponge. It has the texture of bread and none of the virtues.';
+  if(s.has(7))return 'That is a pillow. You were thinking about naps, not bread.';
+  return want.every(i=>s.has(i))?true:'Some bread went unselected. The bread noticed.'}},
+{ /* 6 */ s:'Rotate the animal until it is',t:'upright',e:'Use the arrows.',
+ r(){state.a=90;bd.innerHTML=`<div class="stage" style="width:min(240px,100%);margin:0 auto;aspect-ratio:1;border-radius:50%"><div id="rot" style="width:100%;transition:transform .3s;transform:rotate(90deg)">${svg(sloth,'0 0 200 200')}</div></div>
+  <div class="row"><button class="rb" id="l6" aria-label="Rotate left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button><button class="rb" id="r6" aria-label="Rotate right"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button></div>`;
+  const set=d=>{state.a+=d;$('rot').style.transform=`rotate(${state.a}deg)`};
+  $('l6').onclick=()=>set(-45);$('r6').onclick=()=>set(45)},
+ c(){const a=((state.a%360)+360)%360;
+  if(a===0)return true;
+  if(a===180)return 'You turned the sloth head-up. The sloth has lived its whole life upside down and considers this offensive.';
+  return 'The sloth is currently sideways. It does not mind, but we do.'}},
+{ /* 7 */ s:'Slide to complete the puzzle',t:'Drag the slider',e:'Fit the piece into the gap.',
+ r(){bd.innerHTML=`<div class="slot" id="sl">
+  <svg viewBox="0 0 100 60" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="80" cy="14" r="8" fill="#fff6c9"/><path d="M0 60L22 34 40 48 62 26 100 52V60z" fill="#5d8f5a"/></svg>
+  <div style="position:absolute;left:20%;top:30%;width:16%;height:40%;background:rgba(0,0,0,.35);border-radius:6px;box-shadow:inset 0 0 0 2px #fff"></div>
+  <div id="pc" style="position:absolute;left:80%;top:30%;width:16%;height:40%;background:linear-gradient(160deg,#9fd0ff,#ffe2a8);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.4),inset 0 0 0 2px #fff"></div></div>
+  <label for="r7" style="display:block;margin-top:10px;font-size:14px;color:var(--muted)">Slide right</label><input id="r7" type="range" min="0" max="100" value="0">`;
+  $('r7').oninput=e=>{const v=+e.target.value;$('pc').style.left=((100-v)*.8)+'%';
+   msg.textContent=v>20&&v<50?'The piece is moving the other way. That is a feature.':'';msg.className='msg info'}},
+ c(){const v=+$('r7').value;return Math.abs(v-75)<=4?true:'The piece is not in the gap. Sliding is a human skill.'}},
+{ /* 8 */ s:'How many',t:'bees',e:'are in the image? Count all bees.',
+ r(){const B=[[60,50,'b1','3.1s'],[230,40,'b2','2.6s'],[120,140,'b3','3.7s'],[250,150,'b4','2.9s'],[40,150,'b5','3.3s'],[180,95,'b6','2.4s']];
+  bd.innerHTML=`<div class="stage">${svg(`<rect width="300" height="200" fill="#d8f0d0"/>
+   ${B.map(([x,y,a,d])=>`<g transform="translate(${x} ${y})"><g class="bee" style="--a:${a};--d:${d}">${bee}</g></g>`).join('')}
+   <g transform="translate(244 112)"><g style="animation:peek 4s ease-in-out infinite">${bee}</g></g>
+   <rect x="248" y="125" width="5" height="75" fill="#3d9a4f"/>${[0,72,144,216,288].map(r=>`<ellipse cx="250" cy="108" rx="9" ry="18" fill="#ff8fb1" transform="rotate(${r} 250 120) translate(0 -2)"/>`).join('')}<circle cx="250" cy="120" r="10" fill="#f5c518"/>`,'0 0 300 200')}</div>
+   <div style="margin-top:12px"><label for="n8" style="font-size:14px;color:var(--muted)">Number of bees</label><input id="n8" type="number" inputmode="numeric" min="0"></div>`},
+ c(){const n=+$('n8').value;
+  if(n===7)return true;if(n===6)return 'You missed Doug. Doug lives behind the flower.';
+  return 'Incorrect. The bees have been informed.'}},
+{ /* 9 */ s:'Hold the button for exactly',t:'3 seconds',e:'No timer. Humans can feel time.',noVerify:1,
+ r(){bd.innerHTML=`<button class="hold" id="h9">Hold me</button><p style="font-size:14px;color:var(--muted);margin:10px 0 0">Within a tenth and a half of a second either way.</p>`;
+  const h=$('h9');let t0=0;
+  h.addEventListener('pointerdown',e=>{t0=performance.now();h.classList.add('down');h.textContent='Holding...';h.setPointerCapture(e.pointerId)});
+  const up=()=>{if(!t0)return;const s=(performance.now()-t0)/1000;t0=0;h.classList.remove('down');h.textContent='Hold me';
+   if(Math.abs(s-3)<=.15){say(`${s.toFixed(2)} seconds. You have a clock inside you. Good.`,'ok');setTimeout(next,1400)}
+   else say(s<3?`${s.toFixed(2)} seconds. Too short. Robots are impatient.`:`${s.toFixed(2)} seconds. Too long. Were you asleep? Sloths do that.`)};
+  h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)}},
+{ /* 10 */ s:'Draw a',t:'perfect circle',e:'Not too perfect.',
+ r(){bd.innerHTML=`<canvas id="cv" width="600" height="500" aria-label="Drawing area"></canvas>`;
+  const cv=$('cv'),x=cv.getContext('2d');state.p=[];let dn=false;
+  const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+  x.lineWidth=6;x.lineCap='round';x.strokeStyle='#1a73e8';
+  cv.onpointerdown=e=>{dn=true;state.p=[pt(e)];x.clearRect(0,0,600,500);x.beginPath();x.moveTo(...state.p[0]);cv.setPointerCapture(e.pointerId)};
+  cv.onpointermove=e=>{if(!dn)return;const q=pt(e);state.p.push(q);x.lineTo(...q);x.stroke()};
+  cv.onpointerup=()=>dn=false},
+ c(){const p=state.p;if(p.length<20)return 'That is a dot, or a very small opinion. Draw a circle.';
+  const cx=p.reduce((a,q)=>a+q[0],0)/p.length,cy=p.reduce((a,q)=>a+q[1],0)/p.length;
+  const rs=p.map(q=>Math.hypot(q[0]-cx,q[1]-cy)),m=rs.reduce((a,b)=>a+b,0)/rs.length;
+  const sd=Math.sqrt(rs.reduce((a,b)=>a+(b-m)**2,0)/rs.length);
+  const gap=Math.hypot(p[0][0]-p[p.length-1][0],p[0][1]-p[p.length-1][1]);
+  const sc=Math.max(0,100-sd/m*350).toFixed(1);
+  if(m<25)return 'Too small to judge. Use the whole canvas.';
+  if(gap>m*.5)return `It is not closed. ${sc}% circle, 0% loop.`;
+  if(sc>=97)return `${sc}% circle. Too perfect. Only robots draw like that.`;
+  if(sc<70)return `${sc}% circle. That is a potato.`;
+  return true}},
+{ /* 11 */ s:'In your own words',t:'Describe the smell of the colour blue',e:'Our model will judge your humanity.',
+ r(){bd.innerHTML=`<label for="t11" style="font-size:14px;color:var(--muted)">Your answer</label><textarea id="t11" placeholder="It smells like..."></textarea><div class="log" id="lg"></div>`},
+ c(){const v=$('t11').value.trim();
+  if(v.length<12)return 'Too short. Humans always ramble about this.';
+  if(state.busy)return null;state.busy=1;vb.disabled=true;
+  const lg=$('lg');lg.innerHTML='';
+  const words=v.split(/\s+/).length,meta=/like|as if|reminds|kind of|sort of/i.test(v);
+  const steps=['Reading answer...',`Counting words: ${words}. Adequate.`,meta?'Simile detected. Very human.':'No simile found. Concerning, but forgivable.','Comparing to 8 billion other answers...','Nobody else said that. Human, probably.'];
+  steps.forEach((s,i)=>setTimeout(()=>{lg.insertAdjacentHTML('beforeend',`<div>${s}</div>`);
+   if(i===steps.length-1){state.busy=0;vb.disabled=false;say('Accepted. Your nose has been logged.','ok');setTimeout(next,1300)}},i*700));
+  return null}},
+{ /* 12 */ s:'Final check. Select all squares containing',t:'yourself',e:'Take your time.',
+ k:['#7aa7e8','#e8a33b','#9b7bd0','#4db05f','#e5484d','#8a8f98','#f2d14c','#5fc4c4','#d79b4f'],
+ r(){tiles(this.k.map(c=>()=>A.bot(c)))},
+ c(){if(!state.sel.size)return 'You must be somewhere in here.';return true}}
+];
+
+/* ---------- engine ---------- */
+const steps=$('steps');
+function paintSteps(){steps.innerHTML=L.map((_,i)=>`<span class="${i<lv?'d':i===lv?'c':''}">${i+1}</span>`).join('');
+ const c=Math.max(3,92-lv*8+(lv>8?-6:0));$('conf').textContent=c+'%';$('confbar').style.width=c+'%'}
+function show(){const l=L[lv];state={};
+ hd.innerHTML=`<small>Challenge ${lv+1} of ${L.length}. ${l.s}</small><strong>${l.t}</strong>${l.e?`<em>${l.e}</em>`:''}`;
+ msg.textContent='';msg.className='msg';vb.style.visibility=l.noVerify?'hidden':'visible';vb.disabled=false;l.r();paintSteps()}
+function next(){lv++;if(lv>=L.length)return end();show()}
+function end(){paintSteps();$('conf').textContent='0.3%';$('confbar').style.width='1%';
+ const n=state.sel?state.sel.size:1;
+ hd.innerHTML=`<small>Verification complete</small><strong>Result: robot</strong>`;
+ bd.innerHTML=`<div class="end">${svg(A.bot('#7aa7e8'),'0 0 100 100').replace('<svg','<svg style="width:120px;height:120px;border-radius:50%"')}
+  <h2>Welcome home.</h2><p>You selected ${n} robot${n===1?'':'s'} as yourself. A human would have hesitated longer.</p>
+  <div class="cert"><b>Certificate of non-humanity</b><br>Traffic lights: identified. Bread: mostly identified. Gerald: hopefully spared. Sloth: respected. Bees: ${'counted'}. Circle: acceptable. Blue: smelled.<br><br>Don't worry. We won't tell anyone.</div>
+  <button class="vb" id="again">START OVER</button></div>`;
+ msg.textContent='';vb.style.visibility='hidden';$('again').onclick=()=>{lv=0;show()}}
+vb.onclick=()=>{const r=L[lv].c?L[lv].c():true;if(r===null)return;
+ if(r===true){say(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5],'ok');vb.disabled=true;setTimeout(next,900)}else say(r)};
+$('reload').onclick=()=>{show();say('New challenge loaded. It is the same challenge.','info')};
+$('audio').onclick=()=>say(['Audio challenge: please hum the traffic light.','Audio challenge: whisper the word "bread" until it stops sounding real.','Audio challenge: the sloth will now say the answer. Please wait four to six business days.'][lv%3],'info');
+$('info').onclick=()=>say('Help: we cannot tell you how to be human. That is the whole point.','info');
+show();
+}
+</script>
+</body>
+</html>

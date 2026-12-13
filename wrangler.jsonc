@@ -1,0 +1,12 @@
+{
+  "name": "captchapocalypse",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "routes": [
+    { "pattern": "captchapocalypse.com", "custom_domain": true },
+    { "pattern": "www.captchapocalypse.com", "custom_domain": true },
+    { "pattern": "hypercaptcha.com", "custom_domain": true },
+    { "pattern": "www.hypercaptcha.com", "custom_domain": true }
+  ]
+}
