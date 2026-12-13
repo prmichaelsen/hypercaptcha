@@ -423,16 +423,15 @@ const L=[
  c(){const v=$('h13').value.trim();if(v==='')return 'Humans at least guess.';
   if(+v===lv)return true;
   return 'Incorrect.'}},
-{ s:'Final step',t:'One last question',e:'',noVerify:1,
- r(){bd.innerHTML=`<div class="vows"><svg width="90" height="90" viewBox="0 0 100 100" aria-hidden="true"><rect x="25" y="25" width="50" height="50" rx="6" fill="#fff" stroke="#c1c1c1" stroke-width="4"/><path d="M50 18c-6-10-22-4-16 8l16 12 16-12c6-12-10-18-16-8z" fill="#e5484d"/></svg>
-  <p>Do you take this checkbox to be your lawfully verified checkbox, to click and to hold, in lag and in loading, for as long as your session shall last?</p>
-  <div class="row"><button class="vb" id="ido">I DO</button><button class="vb ghost" id="idont">I do not</button></div></div>`;
-  $('idont').onclick=()=>say('The checkbox has left the chat. It came back. It is waiting.');
-  $('ido').onclick=()=>{hd.innerHTML=`<small>Verification complete</small><strong>You are human. And married.</strong>`;vb.style.visibility='hidden';msg.textContent='';
-   bd.innerHTML=`<div class="end"><svg width="110" height="110" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#ffe14d"/><rect x="30" y="30" width="40" height="40" rx="6" fill="#fff" stroke="#2fa36b" stroke-width="4"/><path d="M38 50l8 8 16-16" stroke="#2fa36b" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <h2>You may now click the CAPTCHA.</h2><p>Verified. Also legally bound to a checkbox. We wish you both every happiness.</p>
-    <div class="cert"><b>Certificate of marriage</b><br>Between: you, a human (probably), and: one checkbox, unticked, of good character.<br>Witnessed by: Doug.</div></div>`;
-   setTimeout(next,6000)}}}
+{ s:'Final check',t:'Get a hole-in-one',e:'Humans can putt. Robots cannot. Probably.',
+ r(){bd.innerHTML=`<iframe id="gf" src="golf.html" title="Mini golf course" style="display:block;width:100%;aspect-ratio:4/5;max-height:max(420px,calc(100svh - 260px));border:0;border-radius:4px;background:linear-gradient(#8ec9f0,#dff1fb)"></iframe>`;
+  msg.textContent='Drag back from the ball to aim. Let go to putt.';msg.className='msg info';
+  const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.golf)return;
+   if(e.data.win){vb.disabled=true;state.won=1;setTimeout(next,2600);return}
+   if(e.data.say!=null){msg.textContent=e.data.say;msg.className='msg '+(e.data.c||'bad')}};
+  addEventListener('message',on);state.cleanup=()=>removeEventListener('message',on);
+  state.cmd=id=>{const f=$('gf');if(f&&f.contentWindow)f.contentWindow.postMessage({golfCmd:id},location.origin)}},
+ c(){state.cmd('verify');return null}}
 ];
 
 /* ---------- engine ---------- */
@@ -455,9 +454,9 @@ vb.onclick=()=>{const r=L[lv].c?L[lv].c():true;if(r===null)return;
 const TYPED='input[type=text],input[type=number],textarea';
 vb.addEventListener('mousedown',e=>{const a=document.activeElement;if(a&&bd.contains(a)&&a.matches(TYPED))e.preventDefault()});
 bd.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[type=text],input[type=number]')){e.preventDefault();vb.click()}});
-$('reload').onclick=()=>{show();if(lv<3)return;say('New challenge loaded. It is the same challenge.','info')};
-$('audio').onclick=()=>lv<3?say('Audio challenge is not available.','info'):say(['Audio challenge: please hum the traffic light.','Audio challenge: whisper the word "bread" until it stops sounding real.','Audio challenge: the sloth will now say the answer. Please wait four to six business days.'][lv%3],'info');
-$('info').onclick=()=>lv<3?say(lv===2?'Type the characters in the image, then click Verify.':'Select each image that contains the object described, then click Verify.','info'):say('Help: we cannot tell you how to be human. That is the whole point.','info');
+$('reload').onclick=()=>{if(state.cmd)return state.cmd('reload');show();if(lv<3)return;say('New challenge loaded. It is the same challenge.','info')};
+$('audio').onclick=()=>state.cmd?state.cmd('audio'):lv<3?say('Audio challenge is not available.','info'):say(['Audio challenge: please hum the traffic light.','Audio challenge: whisper the word "bread" until it stops sounding real.','Audio challenge: the sloth will now say the answer. Please wait four to six business days.'][lv%3],'info');
+$('info').onclick=()=>state.cmd?state.cmd('info'):lv<3?say(lv===2?'Type the characters in the image, then click Verify.':'Select each image that contains the object described, then click Verify.','info'):say('Help: we cannot tell you how to be human. That is the whole point.','info');
 show();
 }
 </script>
