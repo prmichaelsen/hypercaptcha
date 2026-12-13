@@ -238,6 +238,11 @@ const L=[
   if(off<=6)return true;
   if(Math.abs(a-180)<=20)return 'You turned the sloth head-up. The sloth has lived its whole life upside down and considers this offensive.';
   return 'The sloth is currently sideways. It does not mind, but we do.'}},
+{ s:'Quick question',t:'How many CAPTCHAs have you completed so far?',e:'',
+ r(){bd.innerHTML=`<div class="stage" style="padding:28px;font:700 46px Fredoka,sans-serif;color:#1d1f27">?</div><label class="lab" for="h13">Number of CAPTCHAs completed</label><input id="h13" type="number" inputmode="numeric" min="0">`},
+ c(){const v=$('h13').value.trim();if(v==='')return 'Humans at least guess.';
+  if(+v===lv)return true;
+  return 'Incorrect.'}},
 { /* 7 */ s:'',t:'Complete the picture',e:'Drag the piece to fit.',
  r(){bd.innerHTML=`<svg id="pic" viewBox="0 0 300 180" aria-label="Picture of a mountain with a missing piece" style="display:block;width:100%;height:auto;border-radius:4px;touch-action:none;user-select:none;-webkit-user-select:none">
   <rect width="300" height="180" fill="#6fb3f2"/><circle cx="258" cy="34" r="14" fill="#ffe27a"/>
@@ -501,11 +506,6 @@ const L=[
     state.raf=requestAnimationFrame(step)};
    state.raf=requestAnimationFrame(step)})},
  c(){if(state.n===10)return true;this.r();return 'That was not ten. The bubbles have been replaced.'}},
-{ s:'Quick question',t:'How many CAPTCHAs have you completed so far?',e:'',
- r(){bd.innerHTML=`<div class="stage" style="padding:28px;font:700 46px Fredoka,sans-serif;color:#1d1f27">?</div><label class="lab" for="h13">Number of CAPTCHAs completed</label><input id="h13" type="number" inputmode="numeric" min="0">`},
- c(){const v=$('h13').value.trim();if(v==='')return 'Humans at least guess.';
-  if(+v===lv)return true;
-  return 'Incorrect.'}},
 { s:'Final check',t:'Get a hole-in-one',e:'Humans can putt. Robots cannot. Probably.',
  r(){bd.innerHTML=`<div class="gwrap"><div class="spinner" aria-label="Loading"></div><iframe id="gf" src="/golf" title="Mini golf course"></iframe></div>`;
   msg.textContent='Drag back from the ball to aim. Let go to putt.';msg.className='msg info';
