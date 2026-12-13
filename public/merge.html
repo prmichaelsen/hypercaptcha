@@ -211,9 +211,16 @@ function card(V){
   function reset(){V.reset(g);g.state='idle';g.crash=null;vb.disabled=false;vb.textContent='VERIFY';
     if(sigBtn){g.sig=false;sigBtn.setAttribute('aria-pressed','false')}
     g.trail=[];msg.textContent='';msg.className='msg info'}
-  const toWorld=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top-(e.pointerType==='mouse'?0:34))/r.height*H}};
-  cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'&&!p.touch)return;Object.assign(p,toWorld(e));p.vis=true});
-  cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){p.touch=true;cv.setPointerCapture(e.pointerId);e.preventDefault()}Object.assign(p,toWorld(e));p.vis=true});
+  const toWorld=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}};
+  /* touch is relative: a tap anywhere puts the arrow on START, then the arrow follows the finger's movement from where it went down,
+     so the finger is not covering the arrow. Mouse stays absolute. */
+  const HOME={x:PAD[0]+PAD[2]/2-5,y:PAD[1]+PAD[3]/2-11};   /* arrow tip such that its centre sits on the START pad */
+  const f={ax:0,ay:0,lx:0,ly:0};
+  const anchor=()=>{f.ax=f.lx;f.ay=f.ly;p.x=HOME.x;p.y=HOME.y;p.ox=HOME.x;p.oy=HOME.y;p.vis=true};
+  cv.addEventListener('pointermove',e=>{const q=toWorld(e);if(e.pointerType==='mouse'){Object.assign(p,q);p.vis=true;return}
+    if(!p.touch)return;f.lx=q.x;f.ly=q.y;p.x=p.ox+(q.x-f.ax);p.y=p.oy+(q.y-f.ay);p.vis=true});
+  cv.addEventListener('pointerdown',e=>{const q=toWorld(e);if(e.pointerType==='mouse'){Object.assign(p,q);p.vis=true;return}
+    p.touch=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();f.lx=q.x;f.ly=q.y;if(g.state==='idle')anchor()});
   const up=e=>{if(e.pointerType==='mouse')return;p.touch=false;p.vis=false;fail(LETGO)};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   cv.addEventListener('pointerleave',e=>{if(e.pointerType!=='mouse')return;p.vis=false;
@@ -233,13 +240,14 @@ function card(V){
 
   function logic(dt){
     if(!(g.state==='crash'&&g.crash))V.step(g,dt,ctr());
-    if(g.state==='crash'){g.crashT-=dt;if(g.crash)g.crash.t+=dt;if(g.crashT<=0){g.state='idle';g.crash=null}return}
+    if(g.state==='crash'){g.crashT-=dt;if(g.crash)g.crash.t+=dt;if(g.crashT<=0){g.state='idle';g.crash=null;if(p.touch)anchor()}return}
     if(!p.vis)return;
     const c=ctr();
     if(g.state==='idle'){if(inRect(c,PAD)){g.state='ramp';g.trail=[];say('Merging.','info')}return}
     if(g.state!=='ramp'&&g.state!=='lane')return;
     for(const k of g.cars){const d=Math.hypot(k.x-c.x,k.y-c.y);if(d<HIT){const rear=k.x<c.x-4&&Math.abs(k.y-c.y)<8;fail(rear?REAR:pick(CRASH),{x:(k.x+c.x)/2,y:(k.y+c.y)/2,car:k,px:p.x,py:p.y,dir:k.x<c.x?1:-1,t:0});return}}
-    if(c.x>W){if(g.state==='lane'&&inRect(c,V.target,3)){win();return}fail(LEFT);return}
+    const EXIT=p.touch?W-44:W;   /* on touch the exit is 44 units in from the right edge */
+    if(c.x>EXIT){if(g.state==='lane'&&inRect(c,V.target,3)){win();return}if(c.x>W){fail(LEFT);return}}
     g.trail.push({x:c.x,y:c.y});if(g.trail.length>10)g.trail.shift();
     if(c.x<2||c.y<2||c.y>H-2){fail(LEFT);return}
     if(!V.road.some(r=>inPoly(c,r))){fail(V.offroad?V.offroad(g,c):GRASS);return}
