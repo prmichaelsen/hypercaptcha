@@ -424,7 +424,7 @@ const L=[
   if(+v===lv)return true;
   return 'Incorrect.'}},
 { s:'Final check',t:'Get a hole-in-one',e:'Humans can putt. Robots cannot. Probably.',
- r(){bd.innerHTML=`<iframe id="gf" src="golf.html" title="Mini golf course" style="display:block;width:100%;aspect-ratio:4/5;max-height:max(420px,calc(100svh - 260px));border:0;border-radius:4px;background:linear-gradient(#8ec9f0,#dff1fb)"></iframe>`;
+ r(){bd.innerHTML=`<iframe id="gf" src="/golf" title="Mini golf course" style="display:block;width:100%;aspect-ratio:4/5;max-height:max(420px,calc(100svh - 260px));border:0;border-radius:4px;background:linear-gradient(#8ec9f0,#dff1fb)"></iframe>`;
   msg.textContent='Drag back from the ball to aim. Let go to putt.';msg.className='msg info';
   const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.golf)return;
    if(e.data.win){vb.disabled=true;state.won=1;setTimeout(next,2600);return}
