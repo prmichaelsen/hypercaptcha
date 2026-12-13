@@ -184,15 +184,28 @@ const L=[
   if(a===0)return true;
   if(a===180)return 'You turned the sloth head-up. The sloth has lived its whole life upside down and considers this offensive.';
   return 'The sloth is currently sideways. It does not mind, but we do.'}},
-{ /* 7 */ s:'Slide to complete the puzzle',t:'Drag the slider',e:'Fit the piece into the gap.',
- r(){bd.innerHTML=`<div class="slot" id="sl">
-  <svg viewBox="0 0 100 60" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="80" cy="14" r="8" fill="#fff6c9"/><path d="M0 60L22 34 40 48 62 26 100 52V60z" fill="#5d8f5a"/></svg>
-  <div style="position:absolute;left:20%;top:30%;width:16%;height:40%;background:rgba(0,0,0,.35);border-radius:6px;box-shadow:inset 0 0 0 2px #fff"></div>
-  <div id="pc" style="position:absolute;left:80%;top:30%;width:16%;height:40%;background:linear-gradient(160deg,#9fd0ff,#ffe2a8);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.4),inset 0 0 0 2px #fff"></div></div>
-  <label for="r7" style="display:block;margin-top:10px;font-size:14px;color:var(--muted)">Slide right</label><input id="r7" type="range" min="0" max="100" value="0">`;
-  $('r7').oninput=e=>{const v=+e.target.value;$('pc').style.left=((100-v)*.8)+'%';
-   msg.textContent=v>20&&v<50?'The piece is moving the other way. That is a feature.':'';msg.className='msg info'}},
- c(){const v=+$('r7').value;return Math.abs(v-75)<=4?true:'The piece is not in the gap. Sliding is a human skill.'}},
+{ /* 7 */ s:'',t:'Complete the picture',e:'Drag the piece to fit.',
+ r(){bd.innerHTML=`<svg id="pic" viewBox="0 0 300 180" aria-label="Picture of a mountain with a missing piece" style="display:block;width:100%;height:auto;border-radius:4px;touch-action:none;user-select:none;-webkit-user-select:none">
+  <rect width="300" height="180" fill="#6fb3f2"/><circle cx="258" cy="34" r="14" fill="#ffe27a"/>
+  <path d="M0 150 L40 120 L90 70 L130 105 L175 55 L230 110 L270 90 L300 115 L300 180 L0 180Z" fill="#6b7d8f"/>
+  <path d="M90 70 L104 83 L96 86 L88 80 L80 80Z M175 55 L192 72 L182 70 L174 76 L164 66Z" fill="#f4f7fb"/>
+  <path d="M0 180 L0 160 Q80 140 150 158 T300 152 L300 180Z" fill="#5d9a52"/>
+  <g id="slot7" style="transition:opacity .6s"><rect x="186" y="104" width="34" height="34" rx="3" fill="none" stroke="#fff" stroke-width="1.6"/></g>
+  <g id="tile7" style="cursor:grab"><rect id="tr7" width="34" height="34" rx="3" fill="#6fb3f2" stroke="#fff" stroke-width="1.6"/></g></svg>`;
+  const pic=$('pic'),tile=$('tile7'),S=34;state.pos=[58,84];let drag=null;
+  const set=()=>tile.setAttribute('transform',`translate(${state.pos[0]} ${state.pos[1]})`);
+  const pt=e=>{const q=pic.createSVGPoint();q.x=e.clientX;q.y=e.clientY;return q.matrixTransform(pic.getScreenCTM().inverse())};
+  tile.addEventListener('pointerdown',e=>{if(state.done)return;const q=pt(e);drag=[q.x-state.pos[0],q.y-state.pos[1]];tile.style.cursor='grabbing';tile.setPointerCapture(e.pointerId)});
+  tile.addEventListener('pointermove',e=>{if(!drag)return;const q=pt(e);state.pos=[Math.max(0,Math.min(300-S,q.x-drag[0])),Math.max(0,Math.min(180-S,q.y-drag[1]))];set()});
+  const up=()=>{drag=null;tile.style.cursor='grab'};tile.addEventListener('pointerup',up);tile.addEventListener('pointercancel',up);set()},
+ c(){const S=34,[x,y]=state.pos;
+  const RIDGE=[[0,150],[40,120],[90,70],[130,105],[175,55],[230,110],[270,90],[300,115]];
+  const ridge=px=>{for(let i=1;i<RIDGE.length;i++){const a=RIDGE[i-1],b=RIDGE[i];if(px<=b[0])return a[1]+(b[1]-a[1])*(px-a[0])/(b[0]-a[0])}return 115};
+  const fail=()=>{bd.classList.remove('shake');void bd.offsetWidth;bd.classList.add('shake');return null};
+  if(Math.max(0,Math.min(x+S,186+S)-Math.max(x,186))*Math.max(0,Math.min(y+S,104+S)-Math.max(y,104))>0)return fail();
+  for(let i=0;i<=8;i++)if(y+S>ridge(x+S*i/8)-1)return fail();
+  const cx=Math.max(x,Math.min(258,x+S)),cy=Math.max(y,Math.min(34,y+S));if(Math.hypot(cx-258,cy-34)<14)return fail();
+  state.done=1;$('tr7').setAttribute('stroke','none');$('slot7').style.opacity=0;$('tile7').style.cursor='default';return true}},
 { /* 8 */ s:'How many',t:'bees',e:'are in the image? Count all bees.',
  r(){const B=[[60,50,'b1','3.1s'],[230,40,'b2','2.6s'],[120,140,'b3','3.7s'],[250,150,'b4','2.9s'],[40,150,'b5','3.3s'],[180,95,'b6','2.4s']];
   bd.innerHTML=`<div class="stage">${svg(`<rect width="300" height="200" fill="#d8f0d0"/>
