@@ -204,15 +204,16 @@ const L=[
   if(v==='flumph')return true;
   if(!v)return 'Please type the characters.';
   return 'Please try again.'}},
-{ /* 5 */ s:'Select all images of',t:'bread',e:'',
+{ /* 5 */ s:'Select all images of',t:'loaves',e:'',
  k:['loaf','cat','brick','baguette','sponge','toast','bagel','corgi','loaf'],
  r(){tiles(this.k)},
- c(){const s=state.sel,want=[0,3,5,6,8];
+ c(){const s=state.sel,want=[0,3,5,8];
   if(s.has(1))return 'That is Gerald. Gerald is a cat. Gerald is hurt.';
   if(s.has(2))return 'That is a brick. Common mistake. Do not eat it.';
   if(s.has(4))return 'That is a kitchen sponge. It has the texture of bread and none of the virtues.';
+  if(s.has(6))return 'That is a bagel. Bread, yes. Loaf, no.';
   if(s.has(7))return 'That is a corgi. We understand the confusion.';
-  return want.every(i=>s.has(i))?true:'Some bread went unselected. The bread noticed.'}},
+  return want.every(i=>s.has(i))?true:'Some loaves went unselected. The loaves noticed.'}},
 { /* 6 */ s:'Rotate the animal until it is',t:'upright',e:'Use the slider.',
  r(){/* the slider turns the sloth along a wavy curve: speed swings between 0.2x and 1.8x, always forward,
    one full slide = three full turns; the first upright point sits a quarter to a third of the way along.
