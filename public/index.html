@@ -215,11 +215,23 @@ const L=[
   return want.every(i=>s.has(i))?true:'Some bread went unselected. The bread noticed.'}},
 { /* 6 */ s:'Rotate the animal until it is',t:'upright',e:'Use the slider.',
  r(){/* the slider turns the sloth along a wavy curve: speed swings between 0.2x and 1.8x, always forward,
-   one full slide = one full turn; upright sits a quarter to a third of the way along, random each round */
-  const A=.8,K=2+Math.floor(Math.random()*2),P=Math.random()*Math.PI*2,ease=t=>t+A*(Math.sin(2*Math.PI*K*t+P)-Math.sin(P))/(2*Math.PI*K);
-  const start=-360*ease(.25+Math.random()*.1);state.a=((start%360)+360)%360;bd.innerHTML=`<div class="stage" style="width:min(240px,100%);margin:0 auto;aspect-ratio:1;border-radius:50%"><div id="rot" style="width:100%;transform:rotate(${state.a}deg)">${svg(sloth,'0 0 200 200')}</div></div>
+   one full slide = three full turns; the first upright point sits a quarter to a third of the way along.
+   When the slider stops (45ms with no input) the sloth keeps spinning at the speed it had, and slows
+   with friction (spin *= exp(-dt/1s)), like a prize wheel. */
+  const REV=3,A=.8,K=2+Math.floor(Math.random()*2);let P;const ease=t=>t+A*(Math.sin(2*Math.PI*K*t+P)-Math.sin(P))/(2*Math.PI*K),slope=t=>1+A*Math.cos(2*Math.PI*K*t+P);
+  let start;do{P=Math.random()*Math.PI*2;start=-360*REV*ease(.25+Math.random()*.1)}while(Math.min(((start%360)+360)%360,360-((start%360)+360)%360)<60);   /* never start near upright */
+  const ang=t=>start+360*REV*ease(t);
+  let a=start,t0=0,last=0,vel=0,w=0,prev=performance.now(),raf=0;
+  const draw=()=>{state.a=((a%360)+360)%360;$('rot').style.transform=`rotate(${a}deg)`};
+  bd.innerHTML=`<div class="stage" style="width:min(240px,100%);margin:0 auto;aspect-ratio:1;border-radius:50%"><div id="rot" style="width:100%">${svg(sloth,'0 0 200 200')}</div></div>
   <label for="r6" style="display:block;margin-top:12px;font-size:14px;color:var(--muted)">Rotate</label><input id="r6" type="range" min="0" max="1000" step="1" value="0">`;
-  $('r6').oninput=e=>{state.a=(((start+360*ease(+e.target.value/1000))%360)+360)%360;$('rot').style.transform=`rotate(${state.a}deg)`}},
+  draw();
+  $('r6').oninput=e=>{const now=performance.now(),t=+e.target.value/1000,gap=now-last,dt=Math.max(.008,gap/1000);
+   a+=ang(t)-ang(t0);const v=(t-t0)/dt;vel=gap<150?vel*.4+v*.6:0;
+   w=Math.max(-4200,Math.min(4200,360*REV*slope(t)*vel));t0=t;last=now;draw()};
+  const tick=now=>{raf=requestAnimationFrame(tick);const dt=Math.min(.033,(now-prev)/1000);prev=now;
+   if(now-last>45&&w){a+=w*dt;w*=Math.exp(-dt/1);if(Math.abs(w)<3)w=0;draw()}};
+  raf=requestAnimationFrame(tick);state.cleanup=()=>cancelAnimationFrame(raf)},
  c(){const a=state.a,off=Math.min(a,360-a);
   if(off<=6)return true;
   if(Math.abs(a-180)<=20)return 'You turned the sloth head-up. The sloth has lived its whole life upside down and considers this offensive.';
