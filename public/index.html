@@ -288,20 +288,27 @@ const L=[
     if(j.pass){say(j.verdict||'Accepted.','ok');setTimeout(next,1600)}else{vb.disabled=false;say(j.verdict||'That is not what blue smells like.')}});
   return null}},
 { /* 12 */ s:'Audio check',t:'Tap the note you hear',e:'',noVerify:1,
- r(){const ORDER=['A','B','C','D','E','F','G'];
-  const mk=n=>{const a=new Audio(`notes/${n}.mp3`);a.preload='auto';return a};
-  const audio={};ORDER.forEach(n=>audio[n]=[mk(n),mk(n)]);
-  let playing=false,heard=false,wrong=0,done=false,cur=0,timer=0,primed=false;
+ r(){const ORDER=['A','B','C','D','E','F','G'],HZ={A:440,B:493.88,C:261.63,D:293.66,E:329.63,F:349.23,G:392};
+  /* gapless loop: decode each file once and loop a stretch of whole wave cycles, so the seam is phase-continuous */
+  if(navigator.audioSession)try{navigator.audioSession.type='playback'}catch(_){}
+  const AC=window.AudioContext||window.webkitAudioContext,ctx=state.ctx=new AC(),bufs={};
+  const load=n=>bufs[n]||(bufs[n]=fetch(`notes/${n}.mp3`).then(r=>r.arrayBuffer()).then(d=>new Promise((ok,no)=>ctx.decodeAudioData(d,ok,no))));
+  ORDER.forEach(load);
+  let playing=false,heard=false,wrong=0,done=false,src=null,gain=null,token=0;
   const pick=prev=>{let n;do{n=ORDER[Math.floor(Math.random()*7)]}while(n===prev);return n};
   let note=pick();
   bd.innerHTML=`<button class="play" id="play" aria-label="Play the note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg><span id="playt">Play the note</span></button><div class="keys" id="keys">${ORDER.map(n=>`<button data-n="${n}" aria-label="Note ${n}">${n}</button>`).join('')}</div>`;
   const label=()=>{$('play').classList.toggle('on',playing);$('playt').textContent=playing?'Playing. Tap to stop.':'Play the note'};
-  const prime=skip=>{if(primed)return;primed=true;ORDER.forEach(n=>audio[n].forEach(el=>{if(el===skip)return;el.muted=true;el.play().then(()=>{el.pause();el.currentTime=0;el.muted=false}).catch(()=>{el.muted=false})}))};
-  const start=()=>{const a=audio[note][0];cur=0;a.currentTime=0;prime(a);
-   a.play().then(()=>{playing=true;heard=true;label()}).catch(()=>say('Your browser blocked the sound. Tap play again.'));
-   clearInterval(timer);timer=setInterval(()=>{const p=audio[note][cur];if(p.duration&&p.currentTime>p.duration-.45){const q=audio[note][1-cur];q.currentTime=0;q.play().catch(()=>{});cur=1-cur}},100)};
-  const stop=()=>{clearInterval(timer);ORDER.forEach(n=>audio[n].forEach(el=>el.pause()));playing=false;label()};
-  state.cleanup=()=>{clearInterval(timer);ORDER.forEach(n=>audio[n].forEach(el=>el.pause()))};
+  const halt=()=>{token++;if(src){const s0=src,g0=gain,t=ctx.currentTime;g0.gain.cancelScheduledValues(t);g0.gain.setValueAtTime(g0.gain.value,t);g0.gain.linearRampToValueAtTime(0,t+.04);try{s0.stop(t+.05)}catch(_){}}src=gain=null};
+  const start=()=>{halt();const my=token,n=note;ctx.resume();playing=true;heard=true;label();
+   load(n).then(buf=>{if(my!==token)return;
+    const f=HZ[n],t0=1,k=Math.round(20*f),len=k/f;
+    src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=t0;src.loopEnd=t0+len;
+    gain=ctx.createGain();gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(5,ctx.currentTime+.04);
+    src.connect(gain).connect(ctx.destination);src.start(0,t0)})
+   .catch(()=>{playing=false;label();say('The sound did not load. Tap play again.')})};
+  const stop=()=>{halt();playing=false;label()};
+  state.cleanup=()=>{halt();ctx.close().catch(()=>{})};
   const jabs=['Wrong.','No.','Incorrect. Listen carefully.','Not that one.','Wrong again. Are you sure you have ears?','No. A tone-deaf robot would be proud of you.','Still no.'];
   $('play').onclick=()=>{if(done)return;playing?stop():start()};
   $('keys').onclick=e=>{const b=e.target.closest('button');if(!b||done)return;
