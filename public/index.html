@@ -246,13 +246,13 @@ const L=[
 { /* 11 */ s:'In your own words',t:'Describe the smell of the colour blue',e:'',
  r(){bd.innerHTML=`<label for="t11" style="font-size:14px;color:var(--muted)">Your answer</label><textarea id="t11" placeholder="It smells like..."></textarea><div class="log" id="lg"></div>`},
  c(){const v=$('t11').value.trim();
-  if(v.length<12)return 'Too short. Humans always ramble about this.';
+  if(!v)return 'Please describe a smell.';
   if(state.busy)return null;state.busy=1;vb.disabled=true;
-  const lg=$('lg');lg.innerHTML='';
-  const words=v.split(/\s+/).length,meta=/like|as if|reminds|kind of|sort of/i.test(v);
-  const steps=['Reading answer...',`Counting words: ${words}. Adequate.`,meta?'Simile detected. Very human.':'No simile found. Concerning, but forgivable.','Comparing to 8 billion other answers...','Nobody else said that. Human, probably.'];
-  steps.forEach((s,i)=>setTimeout(()=>{lg.insertAdjacentHTML('beforeend',`<div>${s}</div>`);
-   if(i===steps.length-1){state.busy=0;vb.disabled=false;say('Accepted. Your nose has been logged.','ok');setTimeout(next,1300)}},i*700));
+  const lg=$('lg');lg.innerHTML='<div>Consulting a nose...</div>';
+  fetch('/api/smell',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({answer:v})})
+   .then(r=>r.json()).catch(()=>({pass:true,verdict:'Accepted. Your nose has been logged.'}))
+   .then(j=>{state.busy=0;lg.innerHTML='';
+    if(j.pass){say(j.verdict||'Accepted.','ok');setTimeout(next,1600)}else{vb.disabled=false;say(j.verdict||'That is not what blue smells like.')}});
   return null}},
 { /* 12 */ s:'Select all squares containing',t:'yourself',e:'',
  k:['#7aa7e8','#e8a33b','#9b7bd0','#4db05f','#e5484d','#8a8f98','#f2d14c','#5fc4c4','#d79b4f'],
