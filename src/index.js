@@ -126,7 +126,7 @@ const LEVELS = {
   'verify': 'Click the real VERIFY button',
   'spot-the-difference': 'Click every difference on the right picture',
   'shards': 'Type the characters you see',
-  'sandwich': 'Sort each card: sandwich or not',
+  'sandwich': 'Sort each card: sandwich or nonsandwich',
   'spoon': 'Balance the egg',
   'stillness': 'Press and hold. Do not move.',
   'human': 'Type the word HUMAN',
@@ -197,6 +197,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path === '/sandwich3d' || path === '/sandwich3d/') return Response.redirect(url.origin + '/sandwich', 301);
     if (request.method === 'POST' && path === '/api/smell') return judgeSmell(request, env);
     if (path === '/api/create' || path.startsWith('/api/create/') || path.startsWith('/api/c/')) return createApi(request, env, path);
     if (request.method === 'POST' && path === '/api/circle') return judgeCircle(request, env);

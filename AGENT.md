@@ -1,0 +1,55 @@
+# Hypercaptcha project rules
+
+## Repo layout
+
+- `public/index.html` — game engine and all 2D levels; L array holds
+  every level in order. The solo route for each level is `/<id>`.
+- `public/frames/` — 3D levels as self-contained iframes
+  (shards, spoon, whackamole, merge, golf, sandwich). Each talks to the
+  parent via postMessage.
+- `public/create.html` — create-your-own UI (unlinked from the game).
+- `public/play.html` — share page for generated captchas (`/c/<id>`).
+- `src/index.js` — Cloudflare Worker: routes, OG tags, serve static
+  files, redirects.
+- `src/create.js` — Durable Objects for create-your-own jobs (CreateJob,
+  SpendMeter).
+- Deploy: `npx -y wrangler@4 deploy` using
+  `CLOUDFLARE_API_KEY`, `CLOUDFLARE_EMAIL`, `CLOUDFLARE_ACCOUNT_ID`
+  from `/mnt/ext/reflection/agent/secrets/`.
+
+## CAPTCHA rules (originator decisions, 2026-12-13)
+
+- A level's header states only the goal ("Select all X"). Never say
+  where or how many.
+- A miss re-asks plainly ("Please select all X") with no location or
+  count hint. Only a help reply may give control hints.
+- Smell-of-blue judge: on fail it may say why the answer is not blue,
+  but never how to pass (never names or hints at an accepted smell,
+  never gives a direction toward a correct answer).
+- The share button sends only the URL — `{url}` only, no title, no
+  text.
+- The share icon sits to the right of the info icon and appears from
+  the loaves level on (`SHARE_FROM` in `public/index.html`). Solo pages
+  always show it.
+- The "N remaining" counter appears from the loaves level on, is hidden
+  on the "how many CAPTCHAs have you completed" level, and never shows
+  in solo mode.
+
+## Create-your-own (`/create`)
+
+- Stays unlinked from the main game.
+- Global spend cap: $20 per UTC day (`CREATE_DAILY_CAP_USD`). No
+  per-visitor limit. Never raise the cap without the originator.
+- Credits and top-up are planned but blocked on the originator
+  (see reflection
+  `agent/runtime/tracks/originator/followup/blocked-on-trigger/2026-12-13T23-40-00Z-captchapocalypse-create-credits-top-up.md`).
+
+## UI rules
+
+- No emoji or unicode symbols as icons — use Lucide or hand-made SVG.
+- Form inputs must be at least 16px.
+
+## Level brainstorms and rulings
+
+Recorded in reflection at
+`agent/design/mocks/absurd-captchas/LEVELS.md`.
