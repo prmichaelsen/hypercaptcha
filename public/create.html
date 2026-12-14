@@ -2,25 +2,18 @@
 <html lang="en">
 <head>
 <!-- @scry.entry
-id: design.absurd-captcha-create-your-own~8a3c9a8b
+id: design.absurd-captcha-create-fast~5cf7125e
 kind: design
 summary: >
-  "Create your own CAPTCHA" builder page, served at /create (and
-  /?try=create) and /create/<job id>. The player describes a CAPTCHA;
-  POST /api/create starts a background CreateJob (src/create.js) and the
-  page polls GET /api/create/<id>, showing the progress log, the newest
-  HTML version in a sandboxed srcdoc iframe (sandbox="allow-scripts",
-  injected CSP that allows only three.js 0.170.0 from jsdelivr) and
-  selectable earlier versions. In the tuning state it renders the
-  CAPTCHA's cyo-tuning declaration as sliders that reload the preview
-  with window.CYO_TUNE values without a model call, sends feedback
-  rounds, and runs Polish and finish, then shows the /c/<id> share link.
-  Closing the tab is safe: reopening /create/<id> resumes the view. Not
-  linked from the game. Also: create your own captcha, CYO, captcha
-  builder, iframe builder, AI-generated captcha, progress log, version
-  picker, tuning sliders, feedback round, polish and finish, share link,
-  srcdoc sandbox, content security policy, postMessage solved,
-  /api/create, claude-sonnet-5-5, captchapocalypse, hypercaptcha
+  Fast single-request /create page for captchapocalypse.com and
+  hypercaptcha.com. One streaming call to claude-sonnet-5-5 builds the
+  CAPTCHA HTML; the page shows a spinner, then renders the result in a
+  sandboxed srcdoc iframe. After the widget appears a "Make some changes"
+  box lets the player iterate in further single requests (current code
+  sent as context). Both build and change calls run against the global
+  $20/day SpendMeter. /create-advanced hosts the multi-step iterative
+  builder. Also: create fast, single request captcha, /create,
+  /api/create-fast, make changes, quick build, captchapocalypse, hypercaptcha
 status: active
 weight: 0.5
 tags:
@@ -30,30 +23,18 @@ tags:
   - "create-your-own"
   - "scope:product"
   - "product"
-  - "topic:sandboxing"
-  - "sandboxing"
 rationale: >
-  Lets players make and solve their own absurd CAPTCHA from a sentence.
-  The build runs as a background job so big (3D) CAPTCHAs can finish,
-  and the tuning stage lets the player adjust the numbers before the
-  final polish, as the originator asked. Generated HTML is untrusted, so
-  the page owns the sandbox, the CSP, and the solved-message origin
-  check rather than trusting the model to follow its prompt.
+  Fast alternative to the multi-step /create-advanced builder. Single
+  streaming call with adaptive thinking at effort low and max_tokens 16000
+  ensures 3D CAPTCHAs finish without thinking eating the token budget.
 applies: >
-  changing the create-your-own CAPTCHA page, rendering AI-generated HTML
-  in an iframe, tightening the srcdoc sandbox or CSP, changing tuning
-  sliders or the feedback and polish flow, linking create-your-own from
-  the game
+  building a quick CAPTCHA, single-request create, /create route, /api/create-fast,
+  make-some-changes iteration, fast captcha builder
 seeded_questions:
-  - "How does create your own CAPTCHA work?"
-  - "How is the generated CAPTCHA HTML sandboxed?"
-  - "What system prompt does /api/create use?"
-  - "How does a generated CAPTCHA report that it was solved?"
-  - "How do the tuning sliders update the preview?"
-  - "How do I reopen a create job after closing the tab?"
-  - "create your own captcha iframe srcdoc sandbox"
-  - "captchapocalypse /create page"
-  - "cyo solved postMessage"
+  - "How does the fast /create page work?"
+  - "/create vs /create-advanced difference"
+  - "make some changes captcha iteration"
+  - "/api/create-fast endpoint"
 @scry.entry.end -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -71,7 +52,7 @@ seeded_questions:
 body{margin:0;background:light-dark(#f4f5f7,#15171c);color:var(--cink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 main{max-width:452px;margin:0 auto;padding:max(24px,8vh) 16px 48px}
 .pre{font-size:15px;color:var(--muted);margin:0 0 12px}
-.card{background:var(--card);color:var(--cink);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12);border:1px solid var(--line);overflow:hidden}
+.card{background:var(--card);color:var(--cink);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12);border:1px solid var(--line);overflow:hidden;margin-bottom:16px}
 .hd{background:var(--head);color:#fff;padding:18px 20px}
 .hd small{display:block;font-size:14px;opacity:.9}
 .hd strong{display:block;font-size:22px;line-height:1.2;margin-top:2px}
@@ -87,50 +68,34 @@ textarea{font:16px Inter,sans-serif;width:100%;padding:12px;border:1px solid var
 .count{font-size:13px;color:var(--muted);text-align:right;margin-top:4px}
 .msg{min-height:22px;padding:0 14px 10px;font-size:14px;font-weight:600}
 .msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}.msg.info{color:var(--muted)}
-.wait{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:240px;text-align:center}
+.wait{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:200px;text-align:center}
 .spin{width:40px;height:40px;border:4px solid var(--line);border-top-color:var(--head);border-radius:50%;animation:r .8s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
 .line{font-size:16px;color:var(--muted);min-height:24px;animation:fi .3s}
 @keyframes fi{from{opacity:0;transform:translateY(4px)}}
 .frame{width:100%;max-width:400px;height:560px;max-height:calc(100svh - 120px);min-height:420px;margin:0 auto;display:block;border:1px solid var(--line);border-radius:6px;background:light-dark(#fff,#1c1f2b)}
-.out{padding:14px 0 0}
+.out{padding:14px 0 0;margin-bottom:16px}
 .out .row{display:flex;justify-content:center;gap:10px;margin-top:12px}
 .done{text-align:center;font-weight:700;color:var(--ok);min-height:24px;margin-top:10px}
+.adv{text-align:center;margin-top:4px;margin-bottom:0;font-size:13px}
+.adv a{color:var(--muted)}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
-.log{list-style:none;margin:0;padding:0;font-size:15px;max-height:220px;overflow-y:auto}
-.log li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
-.log li:last-child{border-bottom:0}
-.log time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none;font-size:13px;padding-top:2px}
-.now{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px;padding-top:10px}
-.spin.sm{width:18px;height:18px;border-width:3px;flex:none}
-.vers{display:flex;justify-content:center;margin:0 auto 10px;max-width:400px;flex-wrap:wrap}
-.vers button{min-width:44px;min-height:40px;border:1px solid var(--line);margin-left:-1px;background:var(--card);color:var(--cink);font:600 14px Inter,sans-serif;cursor:pointer;padding:0 10px}
-.vers button:first-child{margin-left:0}
-.vers button[aria-pressed=true]{background:var(--head);color:#fff;border-color:var(--head);position:relative}
-.vers .lbl{align-self:center;font-size:13px;color:var(--muted);margin-right:10px}
-.sl{margin:0 0 14px}
-.sl .top{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:4px}
-.sl output{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:400}
-.sl input{width:100%;height:32px;accent-color:var(--head);margin:0}
-.none{color:var(--muted);font-size:15px;margin:0 0 14px}
-.ft{flex-wrap:wrap}
-.share{display:flex}
-.share input{flex:1;font:16px Inter,sans-serif;padding:0 12px;min-height:44px;border:1px solid var(--line);border-right:0;border-radius:4px 0 0 4px;background:var(--card);color:var(--cink)}
-.share .vb{border-radius:0 4px 4px 0;padding:0 14px;display:flex;align-items:center;gap:6px}
-.share svg,.vb svg{width:18px;height:18px}
-input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 </head>
 <body>
 <main>
-  <p class="pre" id="pre">Verify you are human to continue. Then make it harder.</p>
-  <section class="card" id="formCard">
+  <p class="pre">Verify you are human to continue. Then make it harder.</p>
+  <section class="card">
     <div class="hd"><small>Build a challenge</small><strong>Create your own CAPTCHA</strong></div>
-    <div class="bd">
+    <div class="bd" id="form">
       <label class="lab" for="prompt">Describe your CAPTCHA</label>
       <textarea id="prompt" maxlength="500" placeholder="Select all the squares that contain regret"></textarea>
       <div class="count" id="count">0 / 500</div>
+    </div>
+    <div class="bd wait" id="wait" hidden aria-live="polite">
+      <div class="spin" aria-hidden="true"></div>
+      <div class="line" id="line"></div>
     </div>
     <div class="msg" id="msg" role="status"></div>
     <div class="ft">
@@ -138,240 +103,140 @@ input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
       <button class="vb" id="build">BUILD IT</button>
     </div>
   </section>
+  <p class="adv"><a href="/create-advanced">Advanced</a></p>
 
-  <section class="card" id="jobCard" hidden>
-    <div class="hd"><small id="jobSmall">Building</small><strong id="jobTitle">Your CAPTCHA</strong></div>
-    <div class="bd">
-      <ol class="log" id="log" aria-live="polite"></ol>
-      <div class="now" id="now"><span class="spin sm" aria-hidden="true"></span><span id="nowText"></span></div>
-    </div>
-    <div class="msg" id="jmsg" role="status"></div>
-  </section>
-
-  <section class="out" id="preview" hidden>
-    <div class="vers" id="vers" role="group" aria-label="Versions"></div>
+  <section class="out" id="out" hidden>
     <iframe class="frame" id="frame" title="Your CAPTCHA" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
     <div class="done" id="done" role="status"></div>
+    <div class="row"><button class="vb gb" id="again">Build another</button></div>
   </section>
 
-  <section class="card" id="tuneCard" hidden>
-    <div class="hd"><small>Before the final polish</small><strong>Tune it</strong></div>
+  <section class="card" id="changesCard" hidden>
+    <div class="hd"><small>Tune it up</small><strong>Make some changes</strong></div>
     <div class="bd">
-      <div id="sliders"></div>
-      <label class="lab" for="fb">Change something</label>
-      <textarea id="fb" maxlength="500" placeholder="Make it harder"></textarea>
+      <label class="lab" for="changes">Make some changes</label>
+      <textarea id="changes" maxlength="500" placeholder="Make the button bigger"></textarea>
+      <div class="count" id="changesCount">0 / 500</div>
     </div>
-    <div class="msg" id="tmsg" role="status"></div>
+    <div class="msg" id="changesMsg" role="status"></div>
     <div class="ft">
-      <button class="vb gb" id="send">SEND FEEDBACK</button>
       <span class="sp"></span>
-      <button class="vb" id="polish">POLISH AND FINISH</button>
+      <button class="vb" id="apply">APPLY</button>
     </div>
-  </section>
-
-  <section class="card" id="shareCard" hidden>
-    <div class="hd"><small>Finished</small><strong>Share it</strong></div>
-    <div class="bd">
-      <label class="lab" for="link">Link</label>
-      <div class="share">
-        <input id="link" readonly>
-        <button class="vb" id="copy" aria-label="Copy link"><svg id="copyIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span id="copyText">COPY</span></button>
-      </div>
-    </div>
-    <div class="ft"><span class="sp"></span><button class="vb gb" id="again">BUILD ANOTHER</button></div>
   </section>
 </main>
 <script>
 {
 const $=id=>document.getElementById(id);
+const form=$('form'),wait=$('wait'),line=$('line'),msg=$('msg'),build=$('build');
+const out=$('out'),frame=$('frame'),done=$('done');
+const changesCard=$('changesCard'),changes=$('changes'),changesMsg=$('changesMsg'),apply=$('apply');
+const prompt=$('prompt'),count=$('count'),changesCount=$('changesCount');
+const LINES=['Consulting the robots.','Teaching the checkbox to lie.','Hiding a traffic light in every square.','Blurring the letters slightly more.','Asking a bus to stand very still.','Calibrating the regret.','Making the VERIFY button nervous.','Rehearsing the word "incorrect".','Checking that it is at least a little unfair.','Almost done. Probably.'];
 const CSP=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.170.0/; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
-const OUT='Create-your-own is out of budget until tomorrow (UTC).';
-const STEP={plan:'Planning.',build:'Building the first version.',review:'Reviewing it.',fix:'Fixing what the review found.',feedback:'Applying your feedback.',polish:'Polishing.'};
-const COPY_ICON=$('copyIcon').innerHTML,CHECK_ICON='<path d="M20 6 9 17l-5-5"/>';
-let jobId=null,st=null,poll=0,shown=0,html='',spec=[],tune={},solved=false,busy=false,cache={};
+let timer=0,busy=false,solved=false,currentHtml='';
 
 const say=(el,t,c='bad')=>{el.textContent=t;el.className='msg '+c};
-$('prompt').addEventListener('input',()=>{$('count').textContent=`${$('prompt').value.length} / 500`});
+prompt.addEventListener('input',()=>{count.textContent=`${prompt.value.length} / 500`});
+changes.addEventListener('input',()=>{changesCount.textContent=`${changes.value.length} / 500`});
 
-// CSP first in <head>, then the tuning values, so the CAPTCHA's own scripts see window.CYO_TUNE.
-function harden(src,values){
-  const pre=CSP+(values?`<script>window.CYO_TUNE=${JSON.stringify(values).replace(/</g,'\\u003c')}<\/script>`:'');
-  if(/<head[\s>]/i.test(src))return src.replace(/<head(\s[^>]*)?>/i,m=>m+pre);
-  if(/<html[\s>]/i.test(src))return src.replace(/<html(\s[^>]*)?>/i,m=>m+'<head>'+pre+'</head>');
-  return '<!DOCTYPE html><html><head>'+pre+'</head><body>'+src+'</body></html>';
+function harden(html){
+  if(/<head[\s>]/i.test(html))return html.replace(/<head(\s[^>]*)?>/i,m=>m+CSP);
+  if(/<html[\s>]/i.test(html))return html.replace(/<html(\s[^>]*)?>/i,m=>m+'<head>'+CSP+'</head>');
+  return '<!DOCTYPE html><html><head>'+CSP+'</head><body>'+html+'</body></html>';
 }
-function parseSpec(src){
-  const m=String(src).match(/<script[^>]*id=["']cyo-tuning["'][^>]*>([\s\S]*?)<\/script>/i);
-  if(!m)return[];let a;try{a=JSON.parse(m[1])}catch{return[]}
-  if(!Array.isArray(a))return[];
-  return a.slice(0,8).filter(p=>p&&/^[A-Za-z_$][\w$]*$/.test(p.key||'')&&+p.max>+p.min&&isFinite(p.value)).map(p=>({key:p.key,label:String(p.label||p.key).slice(0,40),min:+p.min,max:+p.max,step:+p.step>0?+p.step:(p.max-p.min)/100,value:Math.min(+p.max,Math.max(+p.min,+p.value))}));
-}
-const fmt=(v,step)=>{const d=Math.max(0,Math.min(4,(String(step).split('.')[1]||'').length));return(+v).toFixed(d)};
 
-function render(src){
-  solved=false;$('done').textContent='';
-  $('frame').srcdoc=harden(src,Object.keys(tune).length?tune:null);
-}
-let rt=0;const rerender=()=>{clearTimeout(rt);rt=setTimeout(()=>render(html),200)};
-
-function buildSliders(){
-  const box=$('sliders');box.textContent='';
-  if(!spec.length){const p=document.createElement('p');p.className='none';p.textContent='This one has nothing to tune.';box.append(p);return}
-  for(const p of spec){
-    const id='t_'+p.key,w=document.createElement('div');w.className='sl';
-    const top=document.createElement('div');top.className='top';
-    const lab=document.createElement('label');lab.htmlFor=id;lab.textContent=p.label;
-    const out=document.createElement('output');out.htmlFor=id;
-    const inp=document.createElement('input');inp.type='range';inp.id=id;inp.min=p.min;inp.max=p.max;inp.step=p.step;
-    inp.value=tune[p.key]??p.value;out.textContent=fmt(inp.value,p.step);
-    inp.addEventListener('input',()=>{tune[p.key]=+inp.value;out.textContent=fmt(inp.value,p.step);rerender()});
-    top.append(lab,out);w.append(top,inp);box.append(w);
+function loading(on){
+  busy=on;build.disabled=on;apply.disabled=on;form.hidden=on;wait.hidden=!on;
+  clearInterval(timer);
+  if(on){
+    let i=Math.floor(Math.random()*3);
+    const next=()=>{line.textContent=LINES[i++%LINES.length];line.style.animation='none';void line.offsetWidth;line.style.animation=''};
+    next();timer=setInterval(next,3500);
   }
 }
 
-async function getVersion(n){
-  if(cache[n])return cache[n];
-  const r=await fetch(`/api/create/${jobId}/v/${n}`);
-  if(!r.ok)throw new Error('version');
-  const d=await r.json();return cache[n]=d.html;
-}
-async function finalHtml(){
-  if(cache.final)return cache.final;
-  const r=await fetch(`/api/c/${jobId}`);if(!r.ok)throw new Error('final');
-  return cache.final=(await r.json()).html;
+function showWidget(html){
+  currentHtml=html;
+  solved=false;done.textContent='';
+  frame.srcdoc=harden(html);
+  out.hidden=false;
+  changesCard.hidden=false;
+  out.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
-async function show(n){
+async function callCreate(promptText,existingHtml){
+  const body=existingHtml?{prompt:promptText,currentHtml:existingHtml}:{prompt:promptText};
+  let data=null,status=0;
   try{
-    html=n==='final'?await finalHtml():await getVersion(n);
-  }catch{return}
-  shown=n;
-  const s=parseSpec(html);
-  if(JSON.stringify(s.map(p=>p.key))!==JSON.stringify(spec.map(p=>p.key))){spec=s;tune={};}
-  else spec=s;
-  if(n==='final')tune={};
-  render(html);
-  for(const b of $('vers').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.n===String(n)));
-  if(st&&st.status==='tuning')buildSliders();
-}
-
-function versionTiles(){
-  const box=$('vers'),vs=(st.versions||[]).filter(v=>v.n!==st.final);
-  if(st.status==='done'||vs.length<2){box.hidden=true;return}
-  box.hidden=false;
-  if(box.querySelectorAll('button').length===vs.length)return;
-  box.textContent='';
-  const l=document.createElement('span');l.className='lbl';l.textContent='Version';box.append(l);
-  for(const v of vs){
-    const b=document.createElement('button');b.type='button';b.dataset.n=v.n;b.textContent=v.n;b.title=v.label;
-    b.setAttribute('aria-pressed',String(v.n===shown));b.addEventListener('click',()=>show(v.n));box.append(b);
-  }
-}
-
-const hhmm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-function renderLog(){
-  const ol=$('log');
-  const atEnd=ol.scrollTop+ol.clientHeight>=ol.scrollHeight-8;
-  ol.textContent='';
-  for(const e of st.log||[]){
-    const li=document.createElement('li'),tm=document.createElement('time'),sp=document.createElement('span');
-    tm.textContent=hhmm(e.t);tm.dateTime=new Date(e.t).toISOString();sp.textContent=e.text;li.append(tm,sp);ol.append(li);
-  }
-  if(atEnd)ol.scrollTop=ol.scrollHeight;
-}
-
-async function refresh(){
-  clearTimeout(poll);
-  let r;
-  try{r=await fetch('/api/create/'+jobId,{cache:'no-store'})}catch{poll=setTimeout(refresh,5000);return}
-  if(r.status===404){$('jobCard').hidden=false;$('formCard').hidden=true;$('now').hidden=true;$('jobTitle').textContent='Not found';$('jobSmall').textContent='This CAPTCHA';say($('jmsg'),'There is no CAPTCHA here. There may never have been.');return}
-  if(!r.ok){poll=setTimeout(refresh,5000);return}
-  const prev=st;st=await r.json();
-  $('formCard').hidden=true;$('jobCard').hidden=false;$('pre').hidden=true;
-  $('jobTitle').textContent=st.plan?.title||'Your CAPTCHA';
-  const working=st.status==='building'||st.status==='polishing';
-  $('jobSmall').textContent={building:'Building',polishing:'Polishing',tuning:'Ready to tune',done:'Finished',failed:'Failed',paused:'Paused'}[st.status]||'Building';
-  $('now').hidden=!working;$('nowText').textContent=STEP[st.step]||'Working.';
-  say($('jmsg'),st.status==='paused'?OUT:'');
-  renderLog();
-  const vs=(st.versions||[]).filter(v=>v.n!==st.final);
-  if(st.status==='done'){
-    $('preview').hidden=false;$('tuneCard').hidden=true;$('shareCard').hidden=false;
-    $('link').value=`${location.origin}/c/${jobId}`;
-    if(shown!=='final')await show('final');
-  }else if(vs.length){
-    $('preview').hidden=false;
-    const latest=vs[vs.length-1].n;
-    // Follow the newest version unless the player picked an older one.
-    if(!shown||(prev&&shown===prevLatest(prev)&&shown!==latest)||(!prev))await show(latest);
-  }
-  versionTiles();
-  $('tuneCard').hidden=st.status!=='tuning';
-  if(st.status==='tuning'&&(!prev||prev.status!=='tuning')){buildSliders();busy=false;setButtons()}
-  if(working||st.status==='paused')poll=setTimeout(refresh,st.status==='paused'?30000:2500);
-}
-const prevLatest=p=>{const v=(p.versions||[]).filter(x=>x.n!==p.final);return v.length?v[v.length-1].n:0};
-function setButtons(){$('send').disabled=busy;$('polish').disabled=busy}
-
-async function act(kind){
-  if(busy||!st||st.status!=='tuning')return;
-  const payload={tune};
-  if(kind==='feedback'){
-    payload.text=$('fb').value.trim();
-    if(!payload.text){say($('tmsg'),'Say what to change first.');$('fb').focus();return}
-  }
-  busy=true;setButtons();say($('tmsg'),'');
-  let r,d=null;
-  try{r=await fetch(`/api/create/${jobId}/${kind}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});d=await r.json().catch(()=>null)}catch{}
-  if(!r||!r.ok){busy=false;setButtons();say($('tmsg'),(d&&d.error)||'No connection. The robots cannot hear you.');return}
-  if(kind==='feedback')$('fb').value='';
-  $('tuneCard').hidden=true;
-  window.scrollTo({top:0,behavior:'smooth'});
-  refresh();
+    const r=await fetch('/api/create-fast',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    status=r.status;
+    try{data=await r.json()}catch{data=null}
+  }catch{status=-1}
+  return{data,status};
 }
 
 async function go(){
   if(busy)return;
-  const text=$('prompt').value.trim();
-  if(!text){say($('msg'),'Describe a CAPTCHA first. We cannot build nothing. We tried.');$('prompt').focus();return}
-  busy=true;$('build').disabled=true;say($('msg'),'Consulting the robots.','info');
-  let r,d=null;
-  try{r=await fetch('/api/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:text})});d=await r.json().catch(()=>null)}catch{}
-  busy=false;$('build').disabled=false;
-  if(!r){say($('msg'),'No connection. The robots cannot hear you.');return}
-  if(!r.ok||!d||!d.id){say($('msg'),(d&&d.error)||'The robots are not answering. Try again in a minute.');return}
-  say($('msg'),'');
-  start(d.id,true);
+  const text=prompt.value.trim();
+  if(!text){say(msg,'Describe a CAPTCHA first. We cannot build nothing. We tried.');prompt.focus();return}
+  say(msg,'');out.hidden=true;changesCard.hidden=true;done.textContent='';solved=false;
+  frame.removeAttribute('srcdoc');
+  loading(true);
+  const{data,status}=await callCreate(text,null);
+  loading(false);
+  if(status===429){say(msg,(data&&data.error)||'The budget is out until tomorrow. Try again then.');return}
+  if(!data||!data.html){
+    say(msg,status===-1?'No connection. The robots cannot hear you.':((data&&data.error)||'The robots are not answering. Try again in a minute.'));
+    return;
+  }
+  build.textContent='REBUILD';
+  say(msg,'Solve it to prove you are human.','info');
+  showWidget(String(data.html));
 }
 
-function start(id,push){
-  jobId=id;st=null;shown=0;html='';spec=[];tune={};cache={};
-  if(push)history.pushState(null,'','/create/'+id);
-  refresh();
+async function applyChanges(){
+  if(busy)return;
+  const text=changes.value.trim();
+  if(!text){say(changesMsg,'Say what to change first.');changes.focus();return}
+  say(changesMsg,'Working on it.','info');
+  apply.disabled=true;build.disabled=true;
+  busy=true;
+  const saved=currentHtml;
+  wait.hidden=false;form.hidden=false;
+  clearInterval(timer);
+  let i=0;
+  timer=setInterval(()=>{line.textContent=LINES[i++%LINES.length];line.style.animation='none';void line.offsetWidth;line.style.animation=''},3500);
+  line.textContent=LINES[0];
+  const{data,status}=await callCreate(text,saved);
+  wait.hidden=true;clearInterval(timer);
+  busy=false;apply.disabled=false;build.disabled=false;
+  if(status===429){say(changesMsg,(data&&data.error)||'The budget is out until tomorrow. Try again then.');return}
+  if(!data||!data.html){say(changesMsg,status===-1?'No connection. The robots cannot hear you.':((data&&data.error)||'The robots are not answering. Try again.'));return}
+  changes.value='';changesCount.textContent='0 / 500';
+  say(changesMsg,'Applied.','ok');
+  setTimeout(()=>say(changesMsg,''),2500);
+  showWidget(String(data.html));
 }
 
-$('build').addEventListener('click',go);
-$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))go()});
-$('send').addEventListener('click',()=>act('feedback'));
-$('polish').addEventListener('click',()=>act('polish'));
-$('copy').addEventListener('click',async()=>{
-  try{await navigator.clipboard.writeText($('link').value)}catch{$('link').select();document.execCommand('copy')}
-  $('copyIcon').innerHTML=CHECK_ICON;$('copyText').textContent='COPIED';
-  setTimeout(()=>{$('copyIcon').innerHTML=COPY_ICON;$('copyText').textContent='COPY'},1800);
+build.addEventListener('click',go);
+prompt.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))go()});
+apply.addEventListener('click',applyChanges);
+changes.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))applyChanges()});
+$('again').addEventListener('click',()=>{
+  out.hidden=true;changesCard.hidden=true;frame.removeAttribute('srcdoc');
+  done.textContent='';say(msg,'');say(changesMsg,'');build.textContent='BUILD IT';
+  window.scrollTo({top:0,behavior:'smooth'});prompt.focus();
 });
-$('again').addEventListener('click',()=>{location.href='/create'});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&jobId&&st&&['building','polishing','paused'].includes(st.status))refresh()});
 
-// Only the iframe we rendered may report a win.
 addEventListener('message',e=>{
-  if(e.source!==$('frame').contentWindow)return;
+  if(e.source!==frame.contentWindow||out.hidden)return;
   const d=e.data;
   if(!d||typeof d!=='object'||d.cyo!=='solved'||solved)return;
-  solved=true;$('done').textContent='Verified. You beat your own CAPTCHA.';
+  solved=true;
+  done.textContent='Verified. You beat your own CAPTCHA.';
+  say(msg,'');
 });
-
-const m=location.pathname.match(/^\/create\/([0-9a-f]{20})\/?$/);
-if(m)start(m[1],false);
 }
 </script>
 </body>
