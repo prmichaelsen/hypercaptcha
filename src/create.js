@@ -140,6 +140,7 @@ Tuning:
 
 It must be solvable:
 - There is a real win condition the player can reach in under a minute or two, and the challenge text tells them enough to reach it.
+- Challenge text, win condition, and any counters must agree. If the header says "one" or uses the indefinite article ("a block", "a fish"), the win condition is exactly 1 and no counter may show a different total (e.g. "0 of 3" on a "pull one block" CAPTCHA is a bug). Choose the quantity once and use it everywhere.
 - When the player solves it, call parent.postMessage({cyo:'solved'}, '*') exactly once, and show a short dry success line in the message line.
 - Wrong attempts get a short dry reply and let the player try again. Never lock them out.
 
@@ -177,7 +178,8 @@ const codeText = html => `<code>\n${html}\n</code>`;
 const PLAN_ASK = `Plan this CAPTCHA before any code is written. Decide 2D or 3D (3D only if the idea needs it), the exact challenge text, the win condition, how it works, the 3-6 tuning numbers with sensible defaults and ranges, and the risks. Reply with JSON only.`;
 const BUILD_ASK = `Write the complete HTML document for this plan now. Reply with only the HTML document, starting with <!DOCTYPE html> and ending with </html>. No commentary, no Markdown fences.`;
 const REVIEW_ASK = `Review this code against the plan and the rules as a careful QA tester who runs it in their head on a phone and on a desktop. Trace startup, input handling, the win check and the solved postMessage.
-Blocking: anything that stops it loading (syntax errors, undefined names, wrong three.js imports), stops the player winning, breaks touch, breaks a rule (external resource, missing or broken cyo-tuning, TUNE not used), or clearly does not match the plan.
+Blocking: anything that stops it loading (syntax errors, undefined names, wrong three.js imports), stops the player winning, breaks touch, breaks a rule (external resource, missing or broken cyo-tuning, TUNE not used), or clearly does not match the plan. Also flag:
+- Counter/goal mismatch: a counter, limit, or progress display (e.g. "0 of 3") that requires a different quantity than the challenge text states (e.g. "pull one block"). The number must be the same everywhere.
 Minor: polish that does not stop play.
 playable is true only when there is no blocking issue. Be specific: say where and what to change. Reply with JSON only.`;
 const FIX_ASK = `Rewrite the complete HTML document to fix the issues below. Keep everything that already works. Reply with only the HTML document, starting with <!DOCTYPE html> and ending with </html>. No commentary, no Markdown fences.`;
