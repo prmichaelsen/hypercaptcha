@@ -7,14 +7,17 @@
     { "name": "CIRCLE_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
   ],
   // Create-your-own: one CreateJob object per build job, one global SpendMeter.
+  // Gallery: single global Gallery object for the opt-in public gallery.
   "durable_objects": {
     "bindings": [
       { "name": "JOBS", "class_name": "CreateJob" },
-      { "name": "SPEND", "class_name": "SpendMeter" }
+      { "name": "SPEND", "class_name": "SpendMeter" },
+      { "name": "GALLERY", "class_name": "Gallery" }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["CreateJob", "SpendMeter"] }
+    { "tag": "v1", "new_sqlite_classes": ["CreateJob", "SpendMeter"] },
+    { "tag": "v2", "new_sqlite_classes": ["Gallery"] }
   ],
   // Global create-your-own spend cap per UTC day, in dollars.
   "vars": { "CREATE_DAILY_CAP_USD": "20" },

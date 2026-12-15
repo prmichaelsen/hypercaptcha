@@ -325,6 +325,7 @@ async function go(){
   if(!r){say($('msg'),'No connection. The robots cannot hear you.');return}
   if(!r.ok||!d||!d.id){say($('msg'),(d&&d.error)||'The robots are not answering. Try again in a minute.');return}
   say($('msg'),'');
+  if(d.creatorToken)try{localStorage.setItem('cyo_ct_'+d.id,d.creatorToken)}catch{}
   start(d.id,true);
 }
 
