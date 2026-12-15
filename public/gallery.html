@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<title data-brand-title>Gallery — Captchapocalypse</title>
-<meta property="og:title" content="Gallery — Captchapocalypse" data-brand-og>
+<title data-brand-title>Player Gallery — Captchapocalypse</title>
+<meta property="og:title" content="Player Gallery — Captchapocalypse" data-brand-og>
 <meta property="og:type" content="website">
 <meta name="description" content="CAPTCHAs made by players. Play them here.">
 <meta property="og:description" content="CAPTCHAs made by players. Play them here.">
@@ -16,20 +16,23 @@
 :root{color-scheme:light dark;--card:light-dark(#fff,#1c1f2b);--cink:light-dark(#1d1f27,#eceef5);--muted:light-dark(#6b7080,#9aa0b4);--line:light-dark(#d9dce5,#353a4d);--head:#1a73e8;--acc:#ffcf33;--bad:#e5484d;--ok:#2fa36b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:light-dark(#f4f5f7,#15171c);color:var(--cink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-header{background:var(--head);color:#fff;padding:16px 20px;display:flex;align-items:center;gap:12px}
-header h1{margin:0;font:700 20px Fredoka,Inter,sans-serif;flex:1}
-header a{color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:6px 12px;border:1px solid rgba(255,255,255,.5);border-radius:3px}
-main{max-width:900px;margin:0 auto;padding:24px 16px 60px}
-.lede{color:var(--muted);font-size:15px;margin:0 0 24px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden;text-decoration:none;color:inherit;display:block;transition:box-shadow .15s}
-.tile:hover,.tile:focus-visible{box-shadow:0 2px 12px rgba(0,0,0,.12)}
+header{max-width:900px;margin:0 auto;padding:32px 16px 0;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font:700 28px Fredoka,sans-serif;margin:0;flex:1}
+header a.back{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}
+header a.back:hover{color:var(--cink)}
+main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:520px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:720px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column;transition:transform .12s,box-shadow .12s}
+.tile:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .tile:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.tile-hd{background:var(--head);color:#fff;padding:14px 16px}
+.tile-hd{background:var(--head);color:#fff;padding:14px 16px;flex:1}
 .tile-hd small{display:block;font-size:12px;opacity:.8}
-.tile-hd strong{display:block;font-size:17px;line-height:1.3;margin-top:2px}
-.tile-ft{padding:10px 16px;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.tile-hd strong{display:block;font-size:15px;line-height:1.3;margin-top:2px}
+.tile-ft{padding:10px 12px;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;border-top:1px solid var(--line)}
 .play-btn{display:inline-flex;align-items:center;gap:5px;background:var(--head);color:#fff;border-radius:3px;font:700 13px Inter,sans-serif;padding:0 12px;min-height:34px}
 .empty{color:var(--muted);font-size:15px;padding:40px 0;text-align:center}
 .more{display:block;margin:24px auto 0;background:none;border:1px solid var(--line);border-radius:3px;color:var(--cink);font:600 15px Inter,sans-serif;padding:0 24px;min-height:44px;cursor:pointer}
@@ -43,16 +46,22 @@ main{max-width:900px;margin:0 auto;padding:24px 16px 60px}
 </head>
 <body>
 <header>
-  <h1 data-brand>Captchapocalypse</h1>
-  <a href="/create">MAKE YOUR OWN</a>
+  <h1 data-brand>Player Gallery</h1>
+  <a class="back" href="/levels">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    All captchas
+  </a>
 </header>
 <main>
-  <p class="lede">CAPTCHAs made by players. Each one is different. Play them here.</p>
   <div class="spinner" id="spinner"><div class="spin" role="status" aria-label="Loading"></div></div>
   <div class="grid" id="grid"></div>
   <p class="empty" id="empty" hidden>No CAPTCHAs in the gallery yet. <a href="/create">Make one.</a></p>
   <button class="more" id="more" hidden>LOAD MORE</button>
 </main>
+<div style="max-width:900px;margin:0 auto;padding:0 16px 48px;display:flex;gap:12px;flex-wrap:wrap">
+  <a href="/create" style="display:inline-flex;align-items:center;gap:6px;background:#1a73e8;color:#fff;border-radius:3px;font:700 15px Inter,sans-serif;padding:0 20px;min-height:44px;text-decoration:none">MAKE YOUR OWN</a>
+  <a href="/levels" style="display:inline-flex;align-items:center;gap:6px;background:none;color:var(--cink);border:1px solid var(--line);border-radius:3px;font:700 15px Inter,sans-serif;padding:0 20px;min-height:44px;text-decoration:none">ALL CAPTCHAS</a>
+</div>
 <script>
 {
 const $=id=>document.getElementById(id);
