@@ -1,5 +1,5 @@
 import { CreateJob, SpendMeter, Gallery, budget, newJobId, validJobId, OUT_OF_BUDGET, costOf, extractHtml, SYSTEM, meter, GATEWAY, MODEL } from './create.js';
-import puppeteer from '@cloudflare/puppeteer';
+import { THUMB_KEY, renderGameShot } from './thumb.js';
 export { CreateJob, SpendMeter, Gallery };
 
 // Serves one site on two domains. The brand name follows the hostname; no redirect.
@@ -267,51 +267,36 @@ async function createApi(request, env, path) {
 
 // ---------------------------------------------------------------------------
 // Gallery screenshot capture via Cloudflare Browser Rendering.
-// Runs via ctx.waitUntil so it never blocks the response.
-async function captureGalleryThumb(env, jobId) {
-  if (!env.BROWSER || !env.GALLERY_THUMBS) return;
-  const key = `gallery/${jobId}.png`;
-  const existing = await env.GALLERY_THUMBS.head(key).catch(() => null);
-  if (existing) return;
-  let browser;
-  try {
-    browser = await puppeteer.launch(env.BROWSER);
-    const page = await browser.newPage();
-    await page.setViewport({ width: 600, height: 500 });
-    // Navigate to the shared play page on the live domain.
-    // Use 'load' (DOMContentLoaded + all resources started); networkidle2
-    // is unreliable for CAPTCHA games that keep the network busy.
-    await page.goto(`https://captchapocalypse.com/c/${jobId}`, {
-      waitUntil: 'load',
-      timeout: 20000,
-    });
-    // Extra wait for three.js / WebGL canvas initialization.
-    await new Promise(r => setTimeout(r, 2000));
-    const screenshot = await page.screenshot({ type: 'png' });
-    await env.GALLERY_THUMBS.put(key, screenshot, {
-      httpMetadata: {
-        contentType: 'image/png',
-        cacheControl: 'public, max-age=31536000, immutable',
-      },
-    });
-    console.log('gallery thumb captured', jobId);
-  } catch (e) {
-    console.error('gallery thumb capture failed', jobId, String(e));
-  } finally {
-    if (browser) await browser.close().catch(() => null);
-  }
+// Captures only the CAPTCHA's play frame (the #frame iframe on /c/<id>),
+// after the game has drawn, never the surrounding share page.
+// Runs via ctx.waitUntil so it never blocks the response. force=true replaces an
+// existing thumbnail. A blank capture is never stored.
+async function captureGalleryThumb(env, jobId, force = false) {
+  if (!env.BROWSER || !env.GALLERY_THUMBS) return { skipped: true };
+  const key = THUMB_KEY(jobId);
+  if (!force && await env.GALLERY_THUMBS.head(key).catch(() => null)) return { skipped: true };
+  const { image, stats } = await renderGameShot(env, jobId);
+  console.log('gallery thumb', JSON.stringify(stats));
+  if (!image) return { stored: false, stats };
+  await env.GALLERY_THUMBS.put(key, image, {
+    httpMetadata: { contentType: 'image/jpeg', cacheControl: 'public, max-age=3600' },
+  });
+  return { stored: true, stats };
 }
 
-// Backfill screenshots for all existing gallery entries missing a thumb.
-// Called via POST /api/gallery/backfill-thumbs (admin-keyed).
-async function backfillGalleryThumbs(env) {
+// Re-capture thumbnails for gallery entries. Browser Rendering's free allowance is
+// 10 browser minutes a day, so each call handles at most `limit` entries not yet
+// captured at the current version and the response says how many remain.
+async function backfillGalleryThumbs(env, limit) {
   const all = await gallery(env).list(null, 500).catch(() => ({ entries: [] }));
+  const todo = [];
   for (const entry of all.entries || []) {
-    const key = `gallery/${entry.jobId}.png`;
-    const existing = await env.GALLERY_THUMBS.head(key).catch(() => null);
-    if (!existing) await captureGalleryThumb(env, entry.jobId);
+    if (!(await env.GALLERY_THUMBS.head(THUMB_KEY(entry.jobId)).catch(() => null))) todo.push(entry.jobId);
   }
-  console.log('gallery thumb backfill complete');
+  const results = [];
+  for (const id of todo.slice(0, limit)) results.push({ id, ...(await captureGalleryThumb(env, id, true)) });
+  console.log('gallery thumb backfill', JSON.stringify({ total: (all.entries || []).length, missing: todo.length, done: results.length }));
+  return { total: (all.entries || []).length, missing: todo.length, attempted: results.length, results };
 }
 
 // Gallery API helpers.
@@ -353,38 +338,23 @@ async function galleryApi(request, env, path, ctx) {
     const tok = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (!env.GALLERY_ADMIN_TOKEN || tok !== env.GALLERY_ADMIN_TOKEN) return json({ error: 'Unauthorized' }, 401);
     if (!env.BROWSER) return json({ error: 'No BROWSER binding' }, 500);
-    let browser;
-    try {
-      browser = await puppeteer.launch(env.BROWSER);
-      const page = await browser.newPage();
-      await page.setViewport({ width: 600, height: 500 });
-      await page.goto(`https://captchapocalypse.com/c/${debugM[1]}`, {
-        waitUntil: 'load', timeout: 20000,
-      });
-      await new Promise(r => setTimeout(r, 2000));
-      const title = await page.title();
-      const screenshot = await page.screenshot({ type: 'png' });
-      await browser.close().catch(() => null);
-      return new Response(screenshot, {
-        headers: { 'content-type': 'image/png', 'x-page-title': title },
-      });
-    } catch (e) {
-      if (browser) await browser.close().catch(() => null);
-      return json({ error: String(e) }, 500);
-    }
+    // Runs the real capture without storing. ?raw=1 returns the image even when it
+    // would be rejected as blank; stats are in the x-capture-stats header.
+    const r = await renderGameShot(env, debugM[1]);
+    const img = r.image || (new URL(request.url).searchParams.get('raw') ? r.rejected : null);
+    const stats = JSON.stringify(r.stats);
+    if (!img) return json({ error: 'No usable capture', stats: r.stats }, 502);
+    return new Response(img, { headers: { 'content-type': 'image/jpeg', 'x-capture-stats': stats } });
   }
 
   // GET /api/gallery/thumb/<id> — serve stored screenshot from R2
   const thumbM = path.match(/^\/api\/gallery\/thumb\/([0-9a-f]{20})$/);
   if (thumbM && m === 'GET') {
     if (!env.GALLERY_THUMBS) return new Response(null, { status: 404 });
-    const obj = await env.GALLERY_THUMBS.get(`gallery/${thumbM[1]}.png`);
+    const obj = await env.GALLERY_THUMBS.get(THUMB_KEY(thumbM[1]));
     if (!obj) return new Response(null, { status: 404 });
     return new Response(obj.body, {
-      headers: {
-        'content-type': 'image/png',
-        'cache-control': 'public, max-age=31536000, immutable',
-      },
+      headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=3600' },
     });
   }
 
@@ -472,8 +442,10 @@ async function galleryApi(request, env, path, ctx) {
   if (path === '/api/gallery/backfill-thumbs' && m === 'POST') {
     const tok = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (!env.GALLERY_ADMIN_TOKEN || tok !== env.GALLERY_ADMIN_TOKEN) return json({ error: 'Unauthorized' }, 401);
-    if (ctx) ctx.waitUntil(backfillGalleryThumbs(env));
-    return json({ ok: true, started: true });
+    // ?limit=N caps captures per call (default 5) to stay inside the free
+    // Browser Rendering allowance; synchronous so the caller sees what happened.
+    const lim = Math.max(1, Math.min(20, parseInt(new URL(request.url).searchParams.get('limit') || '5', 10) || 5));
+    return json(await backfillGalleryThumbs(env, lim));
   }
 
   return json({ error: 'Not found' }, 404);
