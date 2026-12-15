@@ -433,14 +433,19 @@ export default {
     const host = url.hostname.replace(/^www\./, '');
     const brand = BRANDS[host] || 'Captchapocalypse';
     const sharedGoal = shared?.status === 'done' ? (shared.title || shared.challenge) : '';
-    const title = goal ? `Verify you are human: ${goal}` : sharedGoal ? `Verify you are human: ${sharedGoal.slice(0, 80)}` : `${brand}: prove you're human`;
-    const desc = 'Can you pass this CAPTCHA?';
+    const title = goal ? 'Verify you are human' : sharedGoal ? `Verify you are human: ${sharedGoal.slice(0, 80)}` : `${brand}: prove you're human`;
+    const sharedDesc = 'Can you pass this CAPTCHA?';
     let rw = new HTMLRewriter()
       .on('title[data-brand-title]', { element(e) { e.setInnerContent(title); } })
       .on('meta[data-brand-og]', { element(e) { e.setAttribute('content', title); } })
       .on('[data-brand]', { element(e) { e.setInnerContent(brand); } });
-    if (goal || sharedGoal) {
-      rw = rw.on('meta[property="og:description"], meta[name="twitter:description"]', { element(e) { e.setAttribute('content', desc); } });
+    if (goal) {
+      rw = rw
+        .on('meta[property="og:description"], meta[name="twitter:description"], meta[name="description"]', { element(e) { e.setAttribute('content', goal); } });
+      res = new Response(res.body, res);
+      res.headers.set('cache-control', 'no-cache');
+    } else if (sharedGoal) {
+      rw = rw.on('meta[property="og:description"], meta[name="twitter:description"]', { element(e) { e.setAttribute('content', sharedDesc); } });
       res = new Response(res.body, res);
       res.headers.set('cache-control', 'no-cache');
     }
