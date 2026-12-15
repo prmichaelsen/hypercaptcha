@@ -4,7 +4,7 @@ kind: code
 summary: >
   The live "Balance the egg" CAPTCHA level on captchapocalypse /
   hypercaptcha: a three.js metal spoon with an egg rolling in the bowl.
-  The player keeps the egg in for 5 seconds, then presses VERIFY. On
+  The player keeps the egg in for 3.5 seconds, then presses VERIFY. On
   phones the spoon follows the phone's tilt (DeviceOrientationEvent, iOS
   permission asked from a Tap to start button, the starting orientation
   counts as level); with no orientation events it falls back to dragging.
@@ -92,7 +92,7 @@ body.embed canvas{aspect-ratio:auto;height:100%}
 <body>
 <main>
   <section class="card">
-    <div class="hd"><strong>Balance the egg</strong><em>Keep it in the spoon for five seconds.</em></div>
+    <div class="hd"><strong>Balance the egg</strong><em>Keep it in the spoon for 3.5 seconds.</em></div>
     <div class="bd"><div class="cwrap"><canvas id="cv" aria-label="An egg in a spoon"></canvas><button class="vb tap" id="tap" hidden>Tap to start</button></div><div class="prog"><i id="bar"></i></div><div class="best" id="best"></div></div>
     <div class="msg" id="msg" role="status"></div>
     <div class="ft">
@@ -203,7 +203,7 @@ function step(dt){
    if(g.phase==='play'){spoon.rotation.set(g.tz,0,-g.tx);spoon.updateMatrixWorld();localEgg(tmp);spoon.localToWorld(tmp);
     g.wx=tmp.x;g.wy=tmp.y;g.wz=tmp.z;{const n=Math.hypot(g.x,g.z)||1;g.wvx=g.vx*.6+g.x/n*1.8;g.wvz=g.vz*.6+g.z/n*1.8;g.wvy=.8}g.phase='fall';prog(0);return}
    const k=LIM/Math.sqrt(n2(g.x,g.z));g.x*=k;g.z*=k;g.vx=g.vz=0}
-  if(g.phase==='play'){g.held+=dt;prog(g.held/5);if(g.held>=5){g.phase='won';prog(1);lasted(5);say('The egg stayed in. It never knew it was in danger. Press VERIFY.','ok')}}
+  if(g.phase==='play'){g.held+=dt;prog(g.held/3.5);if(g.held>=3.5){g.phase='won';prog(1);lasted(3.5);say('The egg stayed in. It never knew it was in danger. Press VERIFY.','ok')}}
  }else if(g.phase==='fall'){g.wvy-=14*dt;g.wx+=g.wvx*dt;g.wy+=g.wvy*dt;g.wz+=g.wvz*dt;egg.rotation.x+=g.wvz*dt*3;egg.rotation.z-=g.wvx*dt*3;
   if(g.wy<=TABLE+ER*.6){egg.visible=false;splat=mkSplat(g.wx,g.wz);g.phase='splat';g.wait=1.8;say(failLine()+lasted(g.held))}}
  else if(g.phase==='splat'){g.wait-=dt;if(g.wait<=0)reset()}
@@ -220,7 +220,7 @@ function draw(){
 $('verify').onclick=()=>{
  if(g.phase==='won'||g.phase==='done'){g.phase='done';const t='Verified. You may now put the spoon down. Slowly.';msg.textContent=t;msg.className='msg ok';tell({done:1,say:t,c:'ok'})}
  else if(g.phase==='fall'||g.phase==='splat')say('There is no egg to verify.');
- else say('Not yet. The egg needs five seconds of stability. Same as everyone.')};
+ else say('Not yet. The egg needs 3.5 seconds of stability. Same as everyone.')};
 $('reload').onclick=()=>{if(g.phase==='done')return;const t=g.phase==='play'?g.held:0;reset();say('New egg. Do not get attached.'+(t?lasted(t):''),'info')};
 $('audio').onclick=()=>say('Audio challenge: a faint crunch. Not available.','info');
 $('info').onclick=()=>say('Help: tilt toward where you want the egg to go. Or away from it. One of those.','info');

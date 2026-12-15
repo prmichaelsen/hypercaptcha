@@ -161,7 +161,7 @@ canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border
       <button class="vb" id="verify">VERIFY</button>
     </div>
   </section>
-  <p class="lvfooter"><a href="/levels">All captchas</a></p>
+  <p class="lvfooter" id="lvfooter"><a href="/levels">All captchas</a></p>
 </main>
 <script>
 {
@@ -524,7 +524,7 @@ const L=[
   state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
   state.cmd=id=>{const f=$('swf');if(f&&f.contentWindow)f.contentWindow.postMessage({swCmd:id},location.origin)}},
  c(){if(state.done)return true;state.cmd('verify');return null}},
-{ id:'spoon',s:'',t:'Balance the egg',e:'Keep it in the spoon for five seconds.',
+{ id:'spoon',s:'',t:'Balance the egg',e:'Keep it in the spoon for 3.5 seconds.',
  r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:10/10.4;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="pf" src="/frames/spoon" title="Spoon" allow="accelerometer; gyroscope"></iframe></div>`;
   const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.sp)return;
    if(e.data.ready){const f=$('pf');if(f)f.classList.add('on');return}
@@ -665,6 +665,16 @@ const L=[
   addEventListener('message',on);const shown=setTimeout(()=>{const f=$('jf');if(f)f.classList.add('on')},10000);state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
   state.cmd=id=>{const f=$('jf');if(f&&f.contentWindow)f.contentWindow.postMessage({jengaCmd:id},location.origin)}},
  c(){state.cmd('verify');return null}},
+{ id:'bowling',s:'Knock down only the',t:'robot pins',e:'',
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:3/5"><div class="spinner" aria-label="Loading"></div><iframe id="bf" src="/frames/bowling" title="Bowling lane"></iframe></div>`;
+  const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.bl)return;
+   if(e.data.ready){const f=$('bf');if(f)f.classList.add('on');return}
+   if(e.data.done){state.done=1;pass(e.data.say||'Verified.');return}
+   if(e.data.say!=null)say(e.data.say,e.data.c||'bad')};
+  addEventListener('message',on);const shown=setTimeout(()=>{const f=$('bf');if(f)f.classList.add('on')},10000);
+  state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
+  state.cmd=id=>{const f=$('bf');if(f&&f.contentWindow)f.contentWindow.postMessage({blCmd:id},location.origin)}},
+ c(){state.cmd('verify');return null}},
 { id:'golf',s:'Final check',t:'Get a hole-in-one',e:'Humans can putt. Robots cannot. Probably.',
  r(){bd.innerHTML=`<div class="gwrap"><div class="spinner" aria-label="Loading"></div><iframe id="gf" src="/frames/golf" title="Mini golf course"></iframe></div>`;
   msg.textContent='Drag back from the ball to aim. Let go to putt.';msg.className='msg info';
@@ -686,6 +696,8 @@ const SHARE_FROM=3;
 const KEY='cp-passed';
 const solved=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}};
 const remember=id=>{try{const a=solved();if(!a.includes(id)){a.push(id);localStorage.setItem(KEY,JSON.stringify(a))}}catch(_){}};
+/* footer link: hidden in full game until 'count' level is passed; solo pages always show it */
+{const lf=document.getElementById('lvfooter');if(lf&&!SOLO)lf.hidden=!solved().includes('count');}
 const levelUrl=()=>location.origin+'/'+L[lv].id;
 const copied=()=>{msg.style.display='';say('Link copied.','info')};
 async function share(){const url=levelUrl();
@@ -730,7 +742,9 @@ function end(){
   document.body.setAttribute('style','margin:8px;background:#fff;color:#000;font:16px "Times New Roman",Times,serif');
   document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}">Click here if you are not redirected.</a></p><hr>`},2200)}
 vb.onclick=()=>{const r=L[lv].c?L[lv].c():true;if(r===null)return;
- if(r===true){if(lv<3){vb.disabled=true;setTimeout(next,300);return}say(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5],'ok');vb.disabled=true;setTimeout(next,900)}else{say(r);const f=bd.querySelector(TYPED);if(f)f.focus()}};
+ if(r===true){
+  if(!SOLO&&L[lv].id==='count'){remember('count');const lf=document.getElementById('lvfooter');if(lf)lf.hidden=false;}
+  if(lv<3){vb.disabled=true;setTimeout(next,300);return}say(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5],'ok');vb.disabled=true;setTimeout(next,900)}else{say(r);const f=bd.querySelector(TYPED);if(f)f.focus()}};
 /* keep the keyboard up: tapping verify must not take focus from a typed answer */
 const TYPED='input[type=text],input[type=number],textarea';
 vb.addEventListener('mousedown',e=>{const a=document.activeElement;if(a&&bd.contains(a)&&a.matches(TYPED))e.preventDefault()});

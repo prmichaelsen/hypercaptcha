@@ -18,11 +18,11 @@
 <style>
 :root{color-scheme:light dark;--bg:#2440c8;--bg2:#1a2f99;--ink:#fff;--card:light-dark(#fff,#1c1f2b);--cink:light-dark(#1d1f27,#eceef5);--muted:light-dark(#6b7080,#9aa0b4);--line:light-dark(#d9dce5,#353a4d);--head:#1a73e8;--acc:#ffcf33;--bad:#e5484d;--ok:#2fa36b}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;min-height:100vh}
+body{margin:0;background:light-dark(#f4f5f7,#15171c);color:var(--cink);font:16px/1.5 Inter,system-ui,sans-serif;min-height:100vh}
 header{max-width:900px;margin:0 auto;padding:32px 16px 0;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 header h1{font:700 28px Fredoka,sans-serif;margin:0;flex:1}
-header a.back{color:rgba(255,255,255,.8);text-decoration:none;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}
-header a.back:hover{color:#fff}
+header a.back{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}
+header a.back:hover{color:var(--cink)}
 main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(min-width:520px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -148,6 +148,10 @@ main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
 <a class="tile" href="/count">
   <img src="/thumbs/count.png" alt="" loading="lazy">
   <div class="info"><strong>How many so far</strong><span>How many CAPTCHAs have you completed?</span></div>
+</a>
+<a class="tile" href="/bowling">
+  <img src="/thumbs/bowling.png" alt="" loading="lazy">
+  <div class="info"><strong>Robot pins</strong><span>Knock down only the robot pins</span></div>
 </a>
 <a class="tile" href="/jenga">
   <img src="/thumbs/jenga.png" alt="" loading="lazy">
