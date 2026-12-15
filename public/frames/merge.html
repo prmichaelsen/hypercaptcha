@@ -56,7 +56,7 @@ h1{font-size:20px;margin:0 0 14px}
 .hd strong{display:block;font-size:22px;line-height:1.2;margin-top:2px}
 .hd em{display:block;font-size:13px;opacity:.85;font-style:normal;margin-top:6px}
 .bd{padding:14px;position:relative}
-.road{position:relative;width:100%;aspect-ratio:4/3;border-radius:4px;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.road{position:relative;width:100%;aspect-ratio:320/290;border-radius:4px;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .road canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:none}
 .sigrow{display:flex;align-items:center;gap:10px;margin-top:10px}
 .sig{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--card);color:var(--cink);border-radius:4px;font:600 16px Inter,sans-serif;cursor:pointer}
@@ -112,15 +112,18 @@ html.emb .grid{grid-template-columns:minmax(0,1fr)}
 </template>
 <script>
 {
-/* World is 320 x 240 units; the canvas scales it to fit. */
-const W=320,H=240,HIT=15;
+/* World is 320 x 290 units; the canvas scales it to fit. The road sits in
+   the upper 240 units; the lower 50 are grass with a mobile tap-to-start zone. */
+const W=320,H=290,HIT=15;
 const EMB=window.top!==window;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const dark=matchMedia('(prefers-color-scheme: dark)');
+const coarse=matchMedia('(pointer:coarse)');
 const inPoly=(p,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if((yi>p.y)!==(yj>p.y)&&p.x<(xj-xi)*(p.y-yi)/(yj-yi)+xi)c=!c}return c};
 const inRect=(p,r,pad=0)=>p.x>=r[0]-pad&&p.x<=r[0]+r[2]+pad&&p.y>=r[1]-pad&&p.y<=r[1]+r[3]+pad;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const PAD=[18,208,72,28];   /* START pad: x,y,w,h */
+const TAPZONE=[8,250,160,32];  /* mobile tap-to-start zone below the road: x,y,w,h */
 const RAMP=[[8,240],[100,240],[100,200],[238,108],[124,108],[8,190]];
 
 const CRASH=['Crash. You cut off a cursor. It has filed a report.','Crash. Both cursors are exchanging insurance details.','Crash. That cursor was on its way to click something important.'];
@@ -220,7 +223,9 @@ function card(V){
   cv.addEventListener('pointermove',e=>{const q=toWorld(e);if(e.pointerType==='mouse'){Object.assign(p,q);p.vis=true;return}
     if(!p.touch)return;f.lx=q.x;f.ly=q.y;p.x=p.ox+(q.x-f.ax);p.y=p.oy+(q.y-f.ay);p.vis=true});
   cv.addEventListener('pointerdown',e=>{const q=toWorld(e);if(e.pointerType==='mouse'){Object.assign(p,q);p.vis=true;return}
-    p.touch=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();f.lx=q.x;f.ly=q.y;if(g.state==='idle')anchor()});
+    p.touch=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();f.lx=q.x;f.ly=q.y;
+    /* on touch, only start the run when tapping the TAPZONE — cursor spawns at START, finger stays below the road */
+    if(g.state==='idle'&&inRect(q,TAPZONE))anchor()});
   const up=e=>{if(e.pointerType==='mouse')return;p.touch=false;p.vis=false;fail(LETGO)};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   cv.addEventListener('pointerleave',e=>{if(e.pointerType!=='mouse')return;p.vis=false;
@@ -277,6 +282,11 @@ function card(V){
     const live=g.state==='ramp'||g.state==='lane';
     x.fillStyle=live?'#2fa36b':g.state==='idle'?g.col.pad:'rgba(26,115,232,.35)';x.beginPath();x.roundRect(PAD[0],PAD[1],PAD[2],PAD[3],4);x.fill();
     x.fillStyle='#fff';x.font='700 13px Inter,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(live?'GO':'START',PAD[0]+PAD[2]/2,PAD[1]+PAD[3]/2+1);
+    /* tap-to-start zone (mobile / coarse pointer, idle state only) */
+    if(coarse.matches&&g.state==='idle'){
+      x.fillStyle=g.col.pad;x.beginPath();x.roundRect(TAPZONE[0],TAPZONE[1],TAPZONE[2],TAPZONE[3],4);x.fill();
+      x.fillStyle='#fff';x.font='700 10px Inter,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';
+      x.fillText('Tap here to start',TAPZONE[0]+TAPZONE[2]/2,TAPZONE[1]+TAPZONE[3]/2+1)}
     if(live){x.fillStyle='#2fa36b';x.fillRect(0,0,W,4);   /* status strip: the run is live */
       g.trail.forEach((q,i)=>{x.fillStyle=`rgba(26,115,232,${(i+1)/g.trail.length*.28})`;x.beginPath();x.arc(q.x,q.y,2+i*.5,0,7);x.fill()})}
     const K=g.state==='crash'&&g.crash,ke=K?1-Math.pow(1-Math.min(1,K.t/.25),3):0;
