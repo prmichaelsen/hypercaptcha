@@ -614,7 +614,7 @@ const L=[
   state.cmd=id=>{const f=$('wf');if(f&&f.contentWindow)f.contentWindow.postMessage({wmCmd:id},location.origin)}},
  c(){return state.done?true:state.hits?`Not enough moles. ${state.hits} of 5 whacked.`:'Not enough moles. You have whacked none.'}},
 { id:'merge',s:'',t:'Merge your cursor into traffic',e:'Your lane is ending. Everyone else already knows.',
- r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:320/290;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="mf" src="/frames/merge" title="Road"></iframe></div>`;
+ r(){bd.innerHTML=`<div class="gwrap" style="aspect-ratio:320/374;background:none"><div class="spinner" aria-label="Loading"></div><iframe id="mf" src="/frames/merge" title="Road"></iframe></div>`;
   const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.mg)return;
    if(e.data.ready){const f=$('mf');if(f)f.classList.add('on');return}
    if(e.data.done){state.done=1;pass(e.data.say||'Verified.');return}
