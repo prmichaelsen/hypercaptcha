@@ -80,13 +80,15 @@ p.sub{color:light-dark(#6b7080,#9aa0b4);font-size:14px;margin:0 0 40px;max-width
 .l3 .card-wrap .hd .s{font-size:clamp(7px,1.1cqw,12px);opacity:.9;font-weight:600;display:block}
 .l3 .card-wrap .hd .g{font-size:clamp(10px,1.8cqw,18px);font-weight:700;display:block;line-height:1.2}
 .l3 .card-wrap .shot{width:100%;height:auto;display:block;object-fit:cover;object-position:center top;aspect-ratio:1/1}
-/* Layout 4 — Card portrait (~630×900) */
-.l4{background:#fff;flex-direction:column;aspect-ratio:7/10;max-width:420px;border:1px solid light-dark(#d9dce5,#353a4d)}
-.l4 .hd{background:#1a73e8;color:#fff;padding:5% 6%;flex-shrink:0}
-.l4 .hd .s{font-size:clamp(8px,2cqw,13px);opacity:.9;font-weight:600;display:block}
-.l4 .hd .g{font-size:clamp(12px,3.5cqw,22px);font-family:Fredoka,Inter,sans-serif;font-weight:700;display:block;line-height:1.2;margin-top:.2em}
-.l4 .l4-shot{flex:1;width:100%;object-fit:cover;object-position:center top;min-height:0}
-.l4 .ft{background:#f4f5f7;padding:3% 6%;font-size:clamp(8px,2cqw,13px);color:#6b7080;text-align:center;flex-shrink:0;border-top:1px solid #d9dce5}
+/* Layout 4 — Card portrait (card-only, ~630×900) */
+/* Screenshots captured without .ft (VERIFY footer); domain text replaces it below */
+.l4{background:light-dark(#fff,#1c1f2b);flex-direction:column;aspect-ratio:7/10;max-width:420px;border:1px solid light-dark(#d9dce5,#353a4d);overflow:hidden}
+.l4 .l4-shot-wrap{flex:1;min-height:0;overflow:hidden;position:relative}
+.l4 .l4-card{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.l4 .l4-dom{background:light-dark(#f4f5f7,#232737);border-top:1px solid light-dark(#d9dce5,#353a4d);padding:3% 6%;font-size:clamp(8px,2cqw,13px);color:light-dark(#6b7080,#9aa0b4);text-align:center;flex-shrink:0}
+/* Domain switcher for option 4 */
+.dom-sw{margin:0 0 20px;display:flex;align-items:center;gap:8px;font-size:14px;color:light-dark(#1d1f27,#eceef5)}
+.dom-sw select{font-size:16px;padding:4px 8px;border:1px solid light-dark(#d9dce5,#353a4d);border-radius:4px;background:light-dark(#fff,#1c1f2b);color:inherit;cursor:pointer}
 /* Layout 5 — Square (1×1) */
 .l5{flex-direction:column;aspect-ratio:1/1;max-width:460px}
 .l5 .l5-shot{flex:1;width:100%;object-fit:cover;object-position:center;min-height:0}
@@ -115,14 +117,16 @@ hr{border:0;border-top:1px solid light-dark(#d9dce5,#353a4d);margin:0 0 60px}
 <script src="screenshots.js"></script>
 <script>
 const levels=[
-  {slug:'bubble-wrap',small:'Bubble wrap protocol',goal:'Pop exactly 10 bubbles',shot:BUBBLE_WRAP_B64},
-  {slug:'jenga',      small:'Jenga race',          goal:'Pull out 5 traffic lights',shot:JENGA_B64},
-  {slug:'spoon',      small:'Balance the egg',     goal:'Balance the egg',shot:SPOON_OG_B64},
+  {slug:'bubble-wrap',small:'Bubble wrap protocol',goal:'Pop exactly 10 bubbles',shot:BUBBLE_WRAP_B64,cardShot:BUBBLE_WRAP_CARD_B64},
+  {slug:'jenga',      small:'Jenga race',          goal:'Pull out 5 traffic lights',shot:JENGA_B64,cardShot:JENGA_CARD_B64},
+  {slug:'spoon',      small:'Balance the egg',     goal:'Balance the egg',shot:SPOON_OG_B64,cardShot:SPOON_CARD_B64},
 ];
 const i1=lv=>`<img class="shot" src="${lv.shot}" alt=""><div class="txt"><div class="micro">${lv.small}</div><div class="goal">${lv.goal}</div><div class="site">captchapocalypse.com</div></div>`;
 const i2=lv=>`<img class="shot" src="${lv.shot}" alt=""><div class="bar"><div class="micro">${lv.small}</div><div class="goal">${lv.goal}</div></div>`;
 const i3=lv=>`<div class="txt"><div class="micro">${lv.small}</div><div class="goal">${lv.goal}</div><div class="site">captchapocalypse.com</div></div><div class="card-wrap"><div class="hd"><span class="s">${lv.small}</span><span class="g">${lv.goal}</span></div><img class="shot" src="${lv.shot}" alt=""></div>`;
-const i4=lv=>`<div class="hd"><span class="s">${lv.small}</span><span class="g">${lv.goal}</span></div><img class="l4-shot" src="${lv.shot}" alt=""><div class="ft">captchapocalypse.com</div>`;
+// i4: card-only portrait — uses live card screenshot; VERIFY footer crops via overflow:hidden
+// domain defaults to hypercaptcha.com; domain switcher updates .i4-domain spans live
+const i4=(lv,dom='hypercaptcha.com')=>`<div class="l4-shot-wrap"><img class="l4-card" src="${lv.cardShot}" alt=""></div><div class="l4-dom"><span class="i4-domain">${dom}</span></div>`;
 const i5=lv=>`<img class="l5-shot" src="${lv.shot}" alt=""><div class="bar"><div class="micro">${lv.small}</div><div class="goal">${lv.goal}</div></div>`;
 
 // platFrame: render layout in a container sized to platform's display area.
@@ -146,7 +150,7 @@ const opts=[
     desc:'Dark blue background, inset card shows the CAPTCHA card exactly as it appears in-game.',
     card:'summary_large_image'},
   {n:4,name:'Card (portrait)',cls:'l4',arW:7,arH:10,fn:i4,
-    desc:'The CAPTCHA card at its real ~630×900 proportions. No extra framing — just the header, game area, and footer. iMessage and Discord show it tall. X large card crops it heavily to 2:1 (see platform preview).',
+    desc:'The CAPTCHA card captured from the live level page — no page chrome, no double header. Just the game\'s own card (blue header + scene) with a domain footer below. Use the domain switcher to preview each site\'s variant. iMessage and Discord show it tall. X large card crops heavily to 2:1.',
     card:'summary — portrait images should use summary, not summary_large_image; the 2:1 X crop loses most of the card (visible in preview)'},
   {n:5,name:'Square',cls:'l5',arW:1,arH:1,fn:i5,
     desc:'1:1 image. The game screenshot fills the square, goal text in a footer strip. Works naturally as an X summary card.',
@@ -183,6 +187,18 @@ document.write(opts.map(o=>`
   </div>
 </div>
 <hr>`).join(''));
+
+// Inject domain switcher into option 4 (index 3 in .opt list)
+(function(){
+  const opt4 = document.querySelectorAll('.opt')[3];
+  if(!opt4) return;
+  const cards = opt4.querySelector('.cards');
+  if(!cards) return;
+  const sw = document.createElement('div');
+  sw.className = 'dom-sw';
+  sw.innerHTML = 'Domain: <select id="i4-domain" onchange="document.querySelectorAll(\'.i4-domain\').forEach(function(e){e.textContent=this.value},this)"><option value="hypercaptcha.com">hypercaptcha.com</option><option value="captchapocalypse.com">captchapocalypse.com</option></select>';
+  cards.parentNode.insertBefore(sw, cards);
+})();
 </script>
 
 <div class="notes">
