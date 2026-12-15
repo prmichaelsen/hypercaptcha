@@ -1,4 +1,5 @@
 import { CreateJob, SpendMeter, Gallery, budget, newJobId, validJobId, OUT_OF_BUDGET, costOf, extractHtml, SYSTEM, meter, GATEWAY, MODEL } from './create.js';
+import puppeteer from '@cloudflare/puppeteer';
 export { CreateJob, SpendMeter, Gallery };
 
 // Serves one site on two domains. The brand name follows the hostname; no redirect.
@@ -265,6 +266,53 @@ async function createApi(request, env, path) {
 }
 
 // ---------------------------------------------------------------------------
+// Gallery screenshot capture via Cloudflare Browser Rendering.
+// Runs via ctx.waitUntil so it never blocks the response.
+async function captureGalleryThumb(env, jobId) {
+  if (!env.BROWSER || !env.GALLERY_THUMBS) return;
+  const key = `gallery/${jobId}.png`;
+  const existing = await env.GALLERY_THUMBS.head(key).catch(() => null);
+  if (existing) return;
+  let browser;
+  try {
+    browser = await puppeteer.launch(env.BROWSER);
+    const page = await browser.newPage();
+    await page.setViewport({ width: 600, height: 500 });
+    // Navigate to the shared play page on the live domain.
+    // networkidle2 waits for the game iframe to settle.
+    await page.goto(`https://captchapocalypse.com/c/${jobId}`, {
+      waitUntil: 'networkidle2',
+      timeout: 25000,
+    });
+    // Extra wait for three.js / WebGL canvas initialization.
+    await new Promise(r => setTimeout(r, 1500));
+    const screenshot = await page.screenshot({ type: 'png' });
+    await env.GALLERY_THUMBS.put(key, screenshot, {
+      httpMetadata: {
+        contentType: 'image/png',
+        cacheControl: 'public, max-age=31536000, immutable',
+      },
+    });
+    console.log('gallery thumb captured', jobId);
+  } catch (e) {
+    console.error('gallery thumb capture failed', jobId, String(e));
+  } finally {
+    if (browser) await browser.close().catch(() => null);
+  }
+}
+
+// Backfill screenshots for all existing gallery entries missing a thumb.
+// Called via POST /api/gallery/backfill-thumbs (admin-keyed).
+async function backfillGalleryThumbs(env) {
+  const all = await gallery(env).list(null, 500).catch(() => ({ entries: [] }));
+  for (const entry of all.entries || []) {
+    const key = `gallery/${entry.jobId}.png`;
+    const existing = await env.GALLERY_THUMBS.head(key).catch(() => null);
+    if (!existing) await captureGalleryThumb(env, entry.jobId);
+  }
+  console.log('gallery thumb backfill complete');
+}
+
 // Gallery API helpers.
 
 const gallery = env => env.GALLERY.get(env.GALLERY.idFromName('global'));
@@ -295,8 +343,22 @@ async function moderateForGallery(env, title, prompt) {
   }
 }
 
-async function galleryApi(request, env, path) {
+async function galleryApi(request, env, path, ctx) {
   const m = request.method;
+
+  // GET /api/gallery/thumb/<id> — serve stored screenshot from R2
+  const thumbM = path.match(/^\/api\/gallery\/thumb\/([0-9a-f]{20})$/);
+  if (thumbM && m === 'GET') {
+    if (!env.GALLERY_THUMBS) return new Response(null, { status: 404 });
+    const obj = await env.GALLERY_THUMBS.get(`gallery/${thumbM[1]}.png`);
+    if (!obj) return new Response(null, { status: 404 });
+    return new Response(obj.body, {
+      headers: {
+        'content-type': 'image/png',
+        'cache-control': 'public, max-age=31536000, immutable',
+      },
+    });
+  }
 
   // GET /api/gallery?cursor= — paginated list
   if (path === '/api/gallery' && m === 'GET') {
@@ -333,6 +395,8 @@ async function galleryApi(request, env, path) {
     const mod = await moderateForGallery(env, title, prompt);
     await gallery(env).add(id, title, mod.ok ? 'ok' : 'rejected');
     if (!mod.ok) return json({ ok: false, rejected: true });
+    // Capture a screenshot in the background — does not block this response.
+    if (ctx) ctx.waitUntil(captureGalleryThumb(env, id));
     return json({ ok: true });
   }
 
@@ -376,11 +440,19 @@ async function galleryApi(request, env, path) {
     return json(await gallery(env).unhide(id));
   }
 
+  // POST /api/gallery/backfill-thumbs — capture missing screenshots for all entries
+  if (path === '/api/gallery/backfill-thumbs' && m === 'POST') {
+    const tok = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!env.GALLERY_ADMIN_TOKEN || tok !== env.GALLERY_ADMIN_TOKEN) return json({ error: 'Unauthorized' }, 401);
+    if (ctx) ctx.waitUntil(backfillGalleryThumbs(env));
+    return json({ ok: true, started: true });
+  }
+
   return json({ error: 'Not found' }, 404);
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     if (path === '/sandwich3d' || path === '/sandwich3d/') return Response.redirect(url.origin + '/sandwich', 301);
@@ -388,7 +460,7 @@ export default {
     if (request.method === 'POST' && path === '/api/create-fast') return createFast(request, env);
     if (path === '/api/create' || path.startsWith('/api/create/') || path.startsWith('/api/c/')) return createApi(request, env, path);
     if (request.method === 'POST' && path === '/api/circle') return judgeCircle(request, env);
-    if (path === '/api/gallery' || path.startsWith('/api/gallery/')) return galleryApi(request, env, path);
+    if (path === '/api/gallery' || path.startsWith('/api/gallery/')) return galleryApi(request, env, path, ctx);
     // Old /create/<id> job links redirect to /create-advanced/<id>.
     const oldJob = path.match(/^\/create\/([0-9a-f]{20})\/?$/);
     if (oldJob) return Response.redirect(url.origin + '/create-advanced/' + oldJob[1], 301);

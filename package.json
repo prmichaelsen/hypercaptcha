@@ -1,0 +1,8 @@
+{
+  "name": "captchapocalypse",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@cloudflare/puppeteer": "^0.0.5"
+  }
+}

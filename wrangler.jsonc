@@ -19,6 +19,13 @@
     { "tag": "v1", "new_sqlite_classes": ["CreateJob", "SpendMeter"] },
     { "tag": "v2", "new_sqlite_classes": ["Gallery"] }
   ],
+  // Browser Rendering: used to capture gallery card screenshots.
+  // Free tier: 10 min/day, 3 concurrent browsers.
+  "browser": { "binding": "BROWSER" },
+  // R2 bucket for gallery card screenshots.
+  "r2_buckets": [
+    { "binding": "GALLERY_THUMBS", "bucket_name": "captchapocalypse-gallery-thumbs" }
+  ],
   // Global create-your-own spend cap per UTC day, in dollars.
   "vars": { "CREATE_DAILY_CAP_USD": "20" },
   "routes": [
