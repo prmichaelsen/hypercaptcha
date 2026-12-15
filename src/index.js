@@ -274,6 +274,19 @@ export default {
     // Old /create/<id> job links redirect to /create-advanced/<id>.
     const oldJob = path.match(/^\/create\/([0-9a-f]{20})\/?$/);
     if (oldJob) return Response.redirect(url.origin + '/create-advanced/' + oldJob[1], 301);
+    // /levels — directory of all playable levels.
+    if (path === '/levels' || path === '/levels/') {
+      const host0 = url.hostname.replace(/^www\./, '');
+      const brand0 = BRANDS[host0] || 'Captchapocalypse';
+      let res0 = await env.ASSETS.fetch(new Request(new URL('/levels', url), request));
+      if (!res0.headers.get('content-type')?.includes('text/html')) return res0;
+      const lvTitle = `All captchas — ${brand0}`;
+      return new HTMLRewriter()
+        .on('title[data-brand-title]', { element(e) { e.setInnerContent(lvTitle); } })
+        .on('meta[data-brand-og]', { element(e) { e.setAttribute('content', lvTitle); } })
+        .on('[data-brand]', { element(e) { e.setInnerContent(brand0); } })
+        .transform(res0);
+    }
     const slug = path.replace(/^\/+|\/+$/g, '').toLowerCase();
     const goal = Object.hasOwn(LEVELS, slug) ? LEVELS[slug] : null;
     const game = () => env.ASSETS.fetch(new Request(new URL('/', url), request));
