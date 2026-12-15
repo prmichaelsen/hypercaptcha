@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: code.captchapocalypse-jenga-level~c44328d1
+kind: code
+status: active
+weight: 0.5
+tags:
+  - "topic:absurd-captchas"
+  - "absurd-captchas"
+  - "scope:live"
+  - "live"
+  - "jenga"
+  - "iframe-level"
+  - "tech:cannon-es"
+  - "cannon-es"
+summary: >
+  Embed-only frame for the live Jenga race CAPTCHA level on
+  captchapocalypse.com and hypercaptcha.com. Rigid-body cannon-es
+  physics tower: pull out 5 traffic-light blocks before the tower
+  falls, taking turns with a Saboteur robot. Talks to parent via
+  {jenga:1,ready} {jenga:1,say,c} {jenga:1,done,say} and takes
+  {jengaCmd:'verify'|'reload'|'audio'|'info'}. Also: jenga.html,
+  jenga race, cannon-es rigid body, Saboteur robot, traffic light
+  blocks, captchapocalypse, hypercaptcha, 3D jenga captcha.
+rationale: >
+  Ships the originator-chosen Saboteur rigid-body Jenga race as a live
+  captcha level, ported from the design mock.
+applies: >
+  changing the live jenga level, tuning jenga physics, debugging the
+  jenga iframe protocol, adding new captcha levels
+seeded_questions:
+  - "Where is the live jenga captcha level?"
+  - "jenga.html jengaCmd postMessage protocol"
+  - "How does the jenga level win?"
+@scry.entry.end -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>if(window.top!==window)document.documentElement.classList.add("emb")</script>
+<title>Jenga race CAPTCHA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--card:light-dark(#fff,#1c1f2b);--cink:light-dark(#1d1f27,#eceef5);--muted:light-dark(#6b7080,#9aa0b4);--line:light-dark(#d9dce5,#353a4d);--head:#1a73e8;--acc:#ffcf33;--bad:#e5484d;--ok:#2fa36b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:light-dark(#f4f5f7,#15171c);color:var(--cink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:480px;margin:0 auto;padding:20px 12px 48px}
+h1{font-size:20px;margin:0 0 12px}
+.card{background:var(--card);color:var(--cink);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12);border:1px solid var(--line);overflow:hidden}
+.hd{background:var(--head);color:#fff;padding:16px 20px}
+.hd small{display:block;font-size:14px;opacity:.9}
+.hd strong{display:block;font-size:22px;line-height:1.2;margin-top:2px}
+.hd em{display:block;font-size:13px;opacity:.85;font-style:normal;margin-top:6px}
+.bd{padding:10px;position:relative}
+.bd canvas{display:block;width:100%;aspect-ratio:5/6;max-height:72vh;border-radius:4px;background:light-dark(linear-gradient(#e4eefb,#f6f9fe),linear-gradient(#1a1e2c,#252a3a));touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.bd canvas:active{cursor:grabbing}
+.score{position:absolute;left:18px;top:18px;display:flex;gap:6px;pointer-events:none}
+.chip{display:flex;align-items:center;gap:5px;background:light-dark(rgba(255,255,255,.88),rgba(28,31,43,.88));border:1px solid var(--line);border-radius:4px;padding:3px 8px 3px 6px;font-size:13px;font-weight:600;color:var(--cink)}
+.chip svg{flex:none}
+.chip.you svg{color:var(--head)}.chip.bot svg{color:var(--bad)}
+.chip b{font-variant-numeric:tabular-nums}
+.ft{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);padding:8px 10px}
+.ft .ib{width:44px;height:44px;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;border-radius:6px}
+.ft .ib:hover{background:rgba(127,127,127,.12)}
+.ft .sp{flex:1}
+.vb{background:var(--head);color:#fff;border:0;border-radius:3px;font:700 16px Inter,sans-serif;padding:0 22px;min-height:44px;cursor:pointer;letter-spacing:.03em}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.msg{min-height:22px;padding:0 14px 10px;font-size:14px;font-weight:600}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}.msg.info{color:var(--muted)}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.shake{animation:shake .25s 2}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+/* embed mode: parent provides header, message, footer */
+html.emb body{background:transparent;min-height:0}
+html.emb main{display:block;padding:0;max-width:none}
+html.emb h1,html.emb .hd,html.emb .ft,html.emb .msg{display:none}
+html.emb .card{box-shadow:none;border-radius:0;background:transparent;border:0}
+html.emb .bd{padding:0}
+html.emb .bd canvas{aspect-ratio:auto;height:100svh;max-height:none}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+}}
+</script>
+</head>
+<body>
+<main>
+  <h1>Jenga: rigid-body physics</h1>
+  <section class="card" id="card">
+    <div class="hd"><small>Before the tower falls, pull out 5</small><strong>traffic lights</strong><em>You are taking turns with a robot. Whoever knocks it over loses.</em></div>
+    <div class="bd" id="bd">
+      <div class="score" aria-live="polite">
+        <span class="chip you"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>You <b id="sy">0</b>/5</span></span>
+        <span class="chip bot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg><span>Robot <b id="sr">0</b></span></span>
+      </div>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="ft">
+      <button class="ib" id="reload" aria-label="New challenge"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+      <button class="ib" id="audio" aria-label="Audio challenge"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></button>
+      <button class="ib" id="info" aria-label="Help"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></button>
+      <span class="sp"></span>
+      <button class="vb" id="verify">VERIFY</button>
+    </div>
+  </section>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import * as C from 'cannon-es';
+
+const $=id=>document.getElementById(id);
+const EMB=window.top!==window;
+const tell=m=>{if(EMB)window.parent.postMessage(Object.assign({jenga:1},m),location.origin)};
+const bd=$('bd'),msg=$('msg');
+const say=(t,c='bad')=>{tell({say:t,c});msg.textContent=t;msg.className='msg '+c;if(c==='bad'){bd.classList.remove('shake');void bd.offsetWidth;bd.classList.add('shake')}};
+/* Saboteur: every other turn it pulls the centre of a full layer, so both side blocks become load-bearing */
+const V={kind:'sabotage',lights:10,pairs:0,bait:3,audio:'Audio challenge: please listen to the tower creak.'};
+const N=12,GOAL=5,L=3,H=.6,W=1,ROBOT_SPEED=1;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const darkQ=matchMedia('(prefers-color-scheme: dark)');
+let TS=1;const STATS={yank:0,load:0,robot:0,five:0}; /* time scale; the verification script shortens the robot's pauses */
+
+/* ---------- board model: pure data, shared by the 3D view and the simulator ---------- */
+/* S.L: layers of block ids (or null); S.at[id]=[layer,pos] ([-1,-1] while held);
+   S.cl[id]: who placed that traffic light ('you'/'robot'); S.n=[yours,robot's] */
+const M={
+  clone:S=>({L:S.L.map(r=>r.slice()),at:S.at.map(a=>a.slice()),cl:S.cl.slice(),n:S.n.slice(),art:S.art,pri:S.pri}),
+  top(S){for(let i=S.L.length-1;i>=0;i--)if(S.L[i].some(x=>x!==null))return i;return -1},
+  pullable(S,id){const l=S.at[id][0];if(l<0)return false;const t=M.top(S);if(l>=t)return false;if(l===t-1&&S.L[t].some(x=>x===null))return false;return true},
+  /* the stability rule: a layer with weight on it needs its centre block, or both side blocks */
+  unstable(S,id){const [l,p]=S.at[id];if(l<0||l>=M.top(S))return false;const r=S.L[l],has=q=>q!==p&&r[q]!==null;return !(has(1)||(has(0)&&has(2)))},
+  safe:(S,id)=>M.pullable(S,id)&&!M.unstable(S,id),
+  light:(S,id)=>S.art[id]==='traffic'&&!S.cl[id],
+  ids:S=>S.at.map((a,i)=>i).filter(i=>S.at[i][0]>=0),
+  safeMoves:S=>M.ids(S).filter(i=>M.safe(S,i)),
+  safeLightSet:S=>M.ids(S).filter(i=>M.light(S,i)&&M.safe(S,i)),
+  secure(S,id){const [l,p]=S.at[id],r=S.L[l];return p!==1&&r.every(x=>x!==null)},
+  remove(S,id){const [l,p]=S.at[id];S.L[l][p]=null;S.at[id]=[-1,-1]},
+  slots(S){const t=M.top(S);if(S.L[t].every(x=>x!==null))return [[t+1,0],[t+1,1],[t+1,2]];return [1,0,2].filter(p=>S.L[t][p]===null).map(p=>[t,p])},
+  slot(S){const t=M.top(S);if(S.L[t].every(x=>x!==null))return [t+1,1];for(const p of [1,0,2])if(S.L[t][p]===null)return [t,p]},
+  place(S,id,who,slot){const [l,p]=slot||M.slot(S);while(S.L.length<=l)S.L.push([null,null,null]);S.L[l][p]=id;S.at[id]=[l,p];
+    if(M.light(S,id)){S.cl[id]=who;S.n[who==='you'?0:1]++}},
+  move(S,id,who){M.remove(S,id);M.place(S,id,who)},
+};
+
+/* the robot: plays safe whenever it can; only the choice among safe pulls differs */
+function robotChoose(S,kind,rt){
+  const safe=M.safeMoves(S);
+  if(!safe.length){const can=M.ids(S).filter(i=>M.pullable(S,i)).sort((a,b)=>(M.light(S,b)-M.light(S,a))||(S.pri[b]-S.pri[a]));return {id:can[0],risky:true}}
+  const plain=i=>M.secure(S,i)?1:(S.at[i][1]!==1?.5:0);
+  const greedy=i=>(M.light(S,i)?(M.secure(S,i)?30:20):0)+plain(i)+S.pri[i]*.01;
+  let score=greedy,sab=false;
+  if(kind==='squeeze'){const before=new Set(M.safeLightSet(S));
+    score=i=>{const S2=M.clone(S);M.move(S2,i,'robot');const after=new Set(M.safeLightSet(S2));let killed=0;before.forEach(x=>{if(x!==i&&!after.has(x))killed++});
+      return killed*12+(M.light(S,i)?8:0)+plain(i)+S.pri[i]*.01}}
+  if(kind==='sabotage'&&rt%2===1){ /* pull the centre of a full layer: both sides become load-bearing */
+    const c=safe.filter(i=>S.at[i][1]===1&&S.L[S.at[i][0]].every(x=>x!==null));
+    if(c.length){sab=true;const bait=i=>{const r=S.L[S.at[i][0]];return (M.light(S,r[0])?10:0)+(M.light(S,r[2])?10:0)};
+      score=i=>bait(i)+S.pri[i]*.01}}
+  let best=safe[0],bs=-1e9;for(const i of safe){const s=score(i);if(s>bs){bs=s;best=i}}
+  return {id:best,risky:false,sab};
+}
+/* a careful human: looks one robot reply ahead */
+function humanChoose(S,kind,rt){
+  const safe=M.safeMoves(S);if(!safe.length)return null;let best=null,bs=-1e18;
+  for(const m of safe){const S2=M.clone(S);M.move(S2,m,'you');let sc;
+    if(S2.n[0]>=GOAL)sc=1e9;else{const r=robotChoose(S2,kind,rt);if(r.risky)sc=1e8;else{M.move(S2,r.id,'robot');const mine=M.safeMoves(S2);
+      sc=S2.n[0]*1000+M.safeLightSet(S2).length*60-S2.n[1]*20+mine.length*2+(mine.length?0:-1e7)}}
+    sc+=S.pri[m]*.001;if(sc>bs){bs=sc;best=m}}
+  return best;
+}
+/* a hasty human: grabs the highest safe traffic light, else the highest safe block */
+function hastyChoose(S){const safe=M.safeMoves(S);if(!safe.length)return null;
+  const ls=safe.filter(i=>M.light(S,i)),pool=ls.length?ls:safe;return pool.sort((a,b)=>S.at[b][0]-S.at[a][0])[0]}
+function simulate(S0,kind,chooser){const S=M.clone(S0);let rt=0;
+  for(let k=0;k<90;k++){const h=chooser(S,kind,rt);if(h===null)return 'lose';M.move(S,h,'you');if(S.n[0]>=GOAL)return 'win';
+    const r=robotChoose(S,kind,rt);if(r.risky)return 'robot';M.move(S,r.id,'robot');rt++}
+  return 'draw'}
+function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
+function deal(V,seed0){
+  const build=r=>{const art=new Array(N*3).fill(null),pri=[];for(let i=0;i<N*3;i++)pri.push(r());
+    const layers=[...Array(N-1).keys()].sort(()=>r()-.5);let li=0,left=V.lights;
+    for(let k=0;k<V.bait&&left>=2;k++,left-=2){const l=layers[li++];art[l*3]='traffic';art[l*3+2]='traffic'}
+    for(let k=0;k<V.pairs&&left>=2;k++,left-=2){const l=layers[li++],skip=Math.floor(r()*3);for(let p=0;p<3;p++)if(p!==skip)art[l*3+p]='traffic'}
+    while(left>0&&li<layers.length){const l=layers[li++];art[l*3+Math.floor(r()*3)]='traffic';left--}
+    const free=[...art.keys()].filter(i=>!art[i]);for(let k=0;k<4;k++){const j=Math.floor(r()*free.length);art[free.splice(j,1)[0]]=['bus','crosswalk','hydrant'][k%3]}
+    const S={L:[],at:[],cl:new Array(N*3).fill(null),n:[0,0],art,pri};
+    for(let l=0;l<N;l++){S.L.push([l*3,l*3+1,l*3+2]);for(let p=0;p<3;p++)S.at.push([l,p])}
+    return S};
+  if(seed0)return {S:build(rng(seed0)),seed:seed0,hasty:'?'}; /* fixed tower for the verification script */
+  /* deal until a careful player can collect all 5, preferring towers where a hasty one cannot */
+  let fallback=null,second=null;const won=r=>r==='win'||r==='robot',t0=performance.now();
+  for(let t=0;t<300&&(t<10||performance.now()-t0<400||!(fallback||second));t++){const seed=(Math.random()*2**31)|0,S=build(rng(seed));
+    const c=simulate(S,V.kind,humanChoose);if(!won(c))continue;
+    const h=won(simulate(S,V.kind,hastyChoose));
+    if(c==='win'&&!h)return {S,seed,hasty:'loses'};
+    if(c==='win')fallback=fallback||{S,seed,hasty:'wins'};else second=second||{S,seed,hasty:h?'wins':'loses',robotOnly:true}}
+  return fallback||second||{S:build(rng(1)),seed:1,hasty:'?'};
+}
+
+/* ---------- sound: an ominous creak ---------- */
+let AC=null;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+function creak(){const a=AC;if(!a)return;const t=a.currentTime;
+  for(const [d,f0] of [[0,95],[.35,70]]){const o=a.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f0,t+d);o.frequency.linearRampToValueAtTime(f0*.6,t+d+.8);
+    const lfo=a.createOscillator();lfo.frequency.value=19+d*20;const lg=a.createGain();lg.gain.value=f0*.35;lfo.connect(lg);lg.connect(o.frequency);
+    const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=620;f.Q.value=5;const g=a.createGain();
+    g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.3,t+d+.09);g.gain.setValueAtTime(.25,t+d+.55);g.gain.exponentialRampToValueAtTime(.001,t+d+1);
+    o.connect(f);f.connect(g);g.connect(a.destination);o.start(t+d);lfo.start(t+d);o.stop(t+d+1.05);lfo.stop(t+d+1.05)}}
+
+/* ---------- art (from the Jenga mock) ---------- */
+const tex=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t};
+const rnd=Math.random;
+function woodCanvas(){const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');
+  g.fillStyle='#d9b27a';g.fillRect(0,0,512,128);
+  for(let i=0;i<46;i++){const y0=rnd()*128,a=1+rnd()*4,f=.004+rnd()*.012,ph=rnd()*6;
+    g.strokeStyle=`rgba(${110+rnd()*30|0},${66+rnd()*20|0},30,${.06+rnd()*.16})`;g.lineWidth=.6+rnd()*2.2;g.beginPath();
+    for(let x=0;x<=512;x+=8){const y=y0+Math.sin(x*f+ph)*a;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+  return c}
+function endCanvas(){const c=document.createElement('canvas');c.width=256;c.height=154;const g=c.getContext('2d');
+  g.fillStyle='#e6c693';g.fillRect(0,0,256,154);const cx=-60+rnd()*40,cy=200+rnd()*60;
+  for(let r=40;r<420;r+=9+rnd()*5){g.strokeStyle=`rgba(150,100,55,${.12+rnd()*.12})`;g.lineWidth=1+rnd()*1.5;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke()}
+  return c}
+function artCanvas(kind){const c=endCanvas(),g=c.getContext('2d');
+  const x=16,y=14,w=224,h=126,cx=x+w/2;
+  g.fillStyle='#fff';g.fillRect(x-5,y-5,w+10,h+10);
+  g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
+  const sky=g.createLinearGradient(0,y,0,y+h);sky.addColorStop(0,'#b9dcff');sky.addColorStop(1,'#e8f3ff');g.fillStyle=sky;g.fillRect(x,y,w,h);
+  if(kind==='traffic'){
+    g.fillStyle='#b9c0c9';g.fillRect(x,y+h-18,w,18);
+    g.fillStyle='#5b6270';g.fillRect(cx-5,y+96,10,40);
+    g.fillStyle='#2b2f36';g.beginPath();g.roundRect(cx-24,y+8,48,92,9);g.fill();
+    [['#ff4d4d',y+26],['#ffc933',y+54],['#35c47b',y+82]].forEach(([col,yy])=>{g.fillStyle='#1b1e23';g.beginPath();g.arc(cx,yy,13,0,Math.PI*2);g.fill();g.fillStyle=col;g.beginPath();g.arc(cx,yy,10,0,Math.PI*2);g.fill()});
+  }else if(kind==='bus'){
+    g.fillStyle='#8d96a3';g.fillRect(x,y+h-24,w,24);
+    g.fillStyle='#f4c430';g.beginPath();g.roundRect(x+18,y+26,190,74,12);g.fill();
+    g.fillStyle='#e5484d';g.fillRect(x+18,y+80,190,7);
+    g.fillStyle='#d6ecff';g.strokeStyle='#3a3f48';g.lineWidth=2;
+    for(let i=0;i<5;i++){g.beginPath();g.roundRect(x+28+i*34,y+36,26,26,3);g.fill();g.stroke()}
+    g.beginPath();g.roundRect(x+28+5*34,y+36,20,40,3);g.fill();g.stroke();
+    [x+62,x+170].forEach(wx=>{g.fillStyle='#2b2f36';g.beginPath();g.arc(wx,y+101,14,0,Math.PI*2);g.fill();g.fillStyle='#a5adb8';g.beginPath();g.arc(wx,y+101,5,0,Math.PI*2);g.fill()});
+  }else if(kind==='crosswalk'){
+    g.fillStyle='#5d636e';g.fillRect(x,y,w,h);
+    g.fillStyle='#ffd23f';g.fillRect(x,y+6,w,5);
+    g.fillStyle='#f3f3f3';for(let i=0;i<7;i++)g.fillRect(x+12+i*31,y+22,18,h-36);
+  }else{ /* hydrant */
+    g.fillStyle='#9aa3ad';g.fillRect(x,y+h-16,w,16);
+    g.fillStyle='#d93a3a';g.beginPath();g.arc(cx,y+44,24,Math.PI,0);g.fill();g.fillRect(cx-24,y+44,48,64);
+    g.fillRect(cx-38,y+60,16,18);g.fillRect(cx+22,y+60,16,18);
+    g.fillStyle='#b52d2d';g.fillRect(cx-8,y+12,16,10);g.fillRect(cx-32,y+104,64,10);g.fillRect(cx-28,y+46,56,7);
+    g.fillStyle='#f0c8c8';g.beginPath();g.arc(cx,y+76,7,0,Math.PI*2);g.fill();
+  }
+  g.restore();return c}
+const NAMES={bus:'a bus',crosswalk:'a crosswalk',hydrant:'a fire hydrant'};
+const TINT={you:0xb9d0ff,robot:0xffbcb0};
+
+// PHYS-START
+/* ---------- rigid-body physics (cannon-es) ----------
+   Every block is a dynamic box with mass, friction and restitution. Units: a block is
+   3 x 0.6 x 1, gravity 40 (slower than life, so a fall is watchable).
+   Friction: cannon clamps the friction impulse of each contact point against a fixed
+   mu*g*mass, which ignores load. Here every friction equation is re-capped from the
+   normal force the same pair of bodies carried on the previous step, so a block resists
+   according to the weight actually resting on it.
+   The block under the finger has static friction until it slips, then kinetic friction
+   that rises with the square of slip speed: a slow pull slides cleanly, a fast one drags
+   what it rubs against (neighbours shift, upper layers lurch).
+   Stacking: restitution 0, 80 solver iterations at a 1/120 s step, modest damping and quick
+   sleep, so a tower settles and goes still after each move. A resting tower sleeps; a slow
+   pull does not wake it (see grab), so careful play leaves no drift. Nothing is snapped.
+   A placed block is set down resting on the surface below (no drop), held still for a
+   quarter second, then let go.
+   The finger is a damped spring from the grab point to the pointer, with a force limit:
+   a loaded block lags behind the pointer, and a yank saturates the spring. */
+const PH={L:3,H:.6,W:1,G:40,DT:1/120,ITERS:80,MU:.42,MUF:.7,REST:0,
+  K:900,C:50,FMAX:560,SLEEPV:.08,SLEEPT:.3,LDAMP:.1,ADAMP:.25,WAKEV:1.2,
+  SLIP:.03,MUK:.01,MUV:.04,MUP:2,MUMAX:2.2,CST:5e7,CREL:5,FST:5e7,FREL:3,HOLD:.25};
+function makePhysics(C){
+  const P={};
+  const world=new C.World({gravity:new C.Vec3(0,-PH.G,0)});
+  world.allowSleep=true;world.broadphase=new C.SAPBroadphase(world);
+  world.solver.iterations=PH.ITERS;world.solver.tolerance=1e-7;
+  const wood=new C.Material('wood'),fm=new C.Material('floor');
+  const cm=(a,b,mu)=>new C.ContactMaterial(a,b,{friction:mu,restitution:PH.REST,contactEquationStiffness:PH.CST,contactEquationRelaxation:PH.CREL,frictionEquationStiffness:PH.FST,frictionEquationRelaxation:PH.FREL});
+  world.addContactMaterial(cm(wood,wood,PH.MU));world.addContactMaterial(cm(wood,fm,PH.MUF));
+  const floor=new C.Body({mass:0,material:fm,shape:new C.Plane()});floor.quaternion.setFromEuler(-Math.PI/2,0,0);world.addBody(floor);
+  P.world=world;P.floor=floor;
+  const F={b:null,local:new C.Vec3(),target:new C.Vec3(),force:0,fmax:PH.FMAX};P.F=F;
+  const pairN=new Map(),pairK=(a,b)=>a.id<b.id?a.id*8192+b.id:b.id*8192+a.id;P.pairN=pairN;
+  const np=world.narrowphase,orig=np.createFrictionEquationsFromContact.bind(np);
+  np.createFrictionEquationsFromContact=function(c,out){const ok=orig(c,out);if(!ok)return ok;
+    const e=pairN.get(pairK(c.bi,c.bj));let mu=this.currentContactMaterial.friction;
+    const a=F.b;if(a&&(c.bi===a||c.bj===a)){const o=c.bi===a?c.bj:c.bi,v=Math.hypot(a.velocity.x-o.velocity.x,a.velocity.z-o.velocity.z);
+      if(v>PH.SLIP)mu=Math.min(PH.MUMAX,PH.MUK+PH.MUV*Math.pow(v,PH.MUP))}
+    const n=e?e.n/Math.max(1,e.k):PH.G/((c.bi.invMass+c.bj.invMass)||1)/4;
+    const m=mu*n*PH.DT+1e-4,f1=out[out.length-2],f2=out[out.length-1];f1.maxForce=f2.maxForce=m;f1.minForce=f2.minForce=-m;
+    return ok};
+  world.addEventListener('postStep',()=>{pairN.clear();
+    for(const c of world.contacts){const k=pairK(c.bi,c.bj);let e=pairN.get(k);
+      if(!e){e={n:0,k:0,a:c.bi,b:c.bj};pairN.set(k,e)}
+      e.n+=Math.max(0,c.multiplier);e.k++}
+    /* every awake block remembers the normal force on it; a sleeping block keeps its last value */
+    for(const b of world.bodies)if(b.sleepState!==2)b.load=0;
+    for(const e of pairN.values()){if(e.a.sleepState!==2)e.a.load+=e.n;if(e.b.sleepState!==2)e.b.load+=e.n}});
+  const tmp=new C.Vec3();
+  /* placed blocks held still (kinematic) until their hold runs out */
+  const holds=[];P.holds=holds;
+  const letGo=h=>{const b=h.b;if(!b.world)return;b.type=C.Body.DYNAMIC;b.velocity.setZero();b.angularVelocity.setZero();b.wakeUp();if(h.cb)h.cb(b)};
+  world.addEventListener('preStep',()=>{for(let i=holds.length-1;i>=0;i--){if((holds[i].t-=PH.DT)<=0)letGo(holds.splice(i,1)[0])}});
+  P.releaseHolds=()=>{while(holds.length)letGo(holds.pop())};
+  world.addEventListener('preStep',()=>{const b=F.b;if(!b||!b.world){F.force=0;return}
+    const wp=b.pointToWorldFrame(F.local,tmp),r=wp.vsub(b.position),v=b.velocity.vadd(b.angularVelocity.cross(r));
+    const fx=PH.K*(F.target.x-wp.x)-PH.C*v.x,fy=PH.K*(F.target.y-wp.y)-PH.C*v.y,fz=PH.K*(F.target.z-wp.z)-PH.C*v.z;
+    const m=Math.hypot(fx,fy,fz),s=m>F.fmax?F.fmax/m:1;F.force=Math.min(m,F.fmax);
+    b.applyForce(new C.Vec3(fx*s,fy*s,fz*s),r)});
+  /* the grabbed block never sleeps while held, and it only wakes the blocks it touches when it
+     moves faster than PH.WAKEV: a slow, careful pull slides it out of a tower that stays asleep
+     and still, while a brisk or rough one wakes its neighbours, drags them and sways the top */
+  P.grab=(b,worldPt,fmax)=>{F.b=b;b.pointToLocalFrame(worldPt,F.local);F.target.copy(worldPt);F.fmax=fmax||PH.FMAX;
+    b.allowSleep=false;b.sleepSpeedLimit=PH.WAKEV/Math.SQRT2;b.wakeUp()};
+  P.release=()=>{const b=F.b;if(b){b.allowSleep=true;b.sleepSpeedLimit=PH.SLEEPV}F.b=null;F.force=0};
+  P.grabPoint=()=>F.b?F.b.pointToWorldFrame(F.local,new C.Vec3()):null;
+  P.addBlock=(x,y,z,ry)=>{
+    const b=new C.Body({mass:1,material:wood,shape:new C.Box(new C.Vec3(PH.L/2,PH.H/2,PH.W*.98/2)),linearDamping:PH.LDAMP,angularDamping:PH.ADAMP,allowSleep:true,sleepSpeedLimit:PH.SLEEPV,sleepTimeLimit:PH.SLEEPT});
+    b.position.set(x,y,z);b.quaternion.setFromEuler(0,ry,0);world.addBody(b);return b};
+  /* height at which a block with yaw ry centred at (x,z) rests on what is below it: the highest
+     point of any top face under its footprint (each top face is a plane, so its corners suffice) */
+  P.restY=(x,z,ry,skip)=>{const ca=Math.abs(Math.cos(ry)),sa=Math.abs(Math.sin(ry)),hx=ca*PH.L/2+sa*PH.W/2,hz=sa*PH.L/2+ca*PH.W/2;let top=0;
+    for(const o of world.bodies){if(o===skip||o.type!==C.Body.DYNAMIC&&o.type!==C.Body.KINEMATIC||!o.shapes[0].halfExtents)continue;
+      const e=o.shapes[0].halfExtents,a=o.quaternion.vmult(new C.Vec3(1,0,0)),u=o.quaternion.vmult(new C.Vec3(0,1,0)),s=o.quaternion.vmult(new C.Vec3(0,0,1));
+      const ox=Math.abs(a.x)*e.x+Math.abs(u.x)*e.y+Math.abs(s.x)*e.z,oz=Math.abs(a.z)*e.x+Math.abs(u.z)*e.y+Math.abs(s.z)*e.z;
+      const x0=Math.max(x-hx,o.position.x-ox),x1=Math.min(x+hx,o.position.x+ox),z0=Math.max(z-hz,o.position.z-oz),z1=Math.min(z+hz,o.position.z+oz);
+      if(x1-x0<.05||z1-z0<.05)continue;
+      const n=u.y>0?u:u.scale(-1),py=o.position.y+n.y*e.y,px=o.position.x+n.x*e.y,pz=o.position.z+n.z*e.y;
+      for(const [cx,cz] of [[x0,z0],[x0,z1],[x1,z0],[x1,z1]])top=Math.max(top,py-(n.x*(cx-px)+n.z*(cz-pz))/n.y)}
+    return top+PH.H/2+.001};
+  /* set a block down gently: resting on the surface, no velocity, held still for PH.HOLD, then dynamic */
+  P.placeBlock=(x,z,ry,cb)=>{const y=P.restY(x,z,ry),b=P.addBlock(x,y,z,ry);b.type=C.Body.KINEMATIC;b.velocity.setZero();b.angularVelocity.setZero();holds.push({b,t:PH.HOLD,cb});return b};
+  /* resistance of a block to sliding: friction from the normal force of everything touching it */
+  P.grip=b=>PH.MU*(b.load||0);
+  let acc=0;P.steps=0;
+  P.step=dt=>{acc=Math.min(acc+dt,PH.DT*4);while(acc>=PH.DT){world.step(PH.DT);acc-=PH.DT;P.steps++}};
+  P.stepN=n=>{for(let i=0;i<n;i++){world.step(PH.DT);P.steps++}};
+  P.wakeAll=()=>{for(const b of world.bodies)if(b.type===C.Body.DYNAMIC&&b.sleepState)b.wakeUp()};
+  /* settle under gravity until every block is asleep (or give up after 5 s) */
+  P.settle=()=>{for(let i=0;i<20;i++){P.stepN(30);if(world.bodies.every(b=>b.type!==C.Body.DYNAMIC||b.sleepState===2))return i}P.sleepAll();return -1};
+  P.sleepAll=()=>{for(const b of world.bodies)if(b.type===C.Body.DYNAMIC){b.velocity.setZero();b.angularVelocity.setZero();b.sleep()}};
+  return P}
+/* slot p of layer l: even layers run along x (offset in z), odd layers along z */
+function slotXZ(l,p){const off=(p-1)*PH.W;return l%2?[off,0]:[0,off]}
+// PHYS-END
+
+/* ---------- the game: one renderer, disposed on reload ---------- */
+function makeGame(){
+  const cv=document.createElement('canvas');cv.tabIndex=0;cv.setAttribute('aria-label','Jenga tower');bd.prepend(cv);
+  let renderer;
+  try{renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true})}catch(e){say('This challenge needs WebGL. Robots usually have it.','info');cv.remove();return null}
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  const own=[];const keep=x=>(own.push(x),x);
+  const woodTex=keep(tex(woodCanvas()));
+  const endMat=keep(new THREE.MeshLambertMaterial({map:keep(tex(endCanvas()))}));
+  const artMats={};const artMat=k=>artMats[k]||(artMats[k]=keep(new THREE.MeshLambertMaterial({map:keep(tex(artCanvas(k)))})));
+  const blobTex=keep((()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const r=g.createRadialGradient(64,64,10,64,64,64);r.addColorStop(0,'rgba(0,0,0,.32)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return tex(c)})());
+  const boxGeo=keep(new THREE.BoxGeometry(L,H-.012,W-.03));
+
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(36,.8,.1,200);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x7d6a55,1.6));
+  const sun=new THREE.DirectionalLight(0xffffff,1.7);sun.position.set(6,14,9);scene.add(sun);
+  const fill=new THREE.DirectionalLight(0xffffff,.55);fill.position.set(-8,4,-6);scene.add(fill);
+  const floorMat=new THREE.MeshLambertMaterial({color:0xdde4ee});
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(9,48),floorMat);floor.rotation.x=-Math.PI/2;scene.add(floor);
+  const theme=()=>floorMat.color.setHex(darkQ.matches?0x30364a:0xdde4ee);theme();darkQ.addEventListener('change',theme);
+  const blob=new THREE.Mesh(new THREE.PlaneGeometry(5.4,5.4),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));blob.rotation.x=-Math.PI/2;blob.position.y=.01;scene.add(blob);
+  /* the tower group holds the blocks in physics coordinates; its own rotation is only the creak sway */
+  const tower=new THREE.Group();scene.add(tower);
+  /* one outline per valid spot on top; tapping an outline places the held block there */
+  const ghostMat=new THREE.MeshBasicMaterial({color:0x1a73e8,transparent:true,opacity:.28,depthWrite:false}),ghostEdges=new THREE.EdgesGeometry(boxGeo),ghostLine=new THREE.LineBasicMaterial({color:0x1a73e8});
+  const ghosts=[0,1,2].map(()=>{const m=new THREE.Mesh(boxGeo,ghostMat);m.add(new THREE.LineSegments(ghostEdges,ghostLine));m.visible=false;tower.add(m);return m});
+  const ghost=ghosts[0];
+  const hideGhosts=()=>ghosts.forEach(g=>{g.visible=false});
+  /* the finger: a dot at the pointer and a line to the grab point; it reddens as the spring strains */
+  const fMat=new THREE.MeshBasicMaterial({color:0x1a73e8,depthTest:false,transparent:true,opacity:.9});
+  const fDot=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),fMat);fDot.renderOrder=5;fDot.visible=false;tower.add(fDot);
+  const fGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);
+  const fLine=new THREE.Line(fGeo,new THREE.LineBasicMaterial({color:0x1a73e8,depthTest:false,transparent:true}));fLine.renderOrder=5;fLine.visible=false;tower.add(fLine);
+  const cCalm=new THREE.Color(0x1a73e8),cStrain=new THREE.Color(0xe5484d);
+  const view={th:Math.PI/4,ph:.3,R:15.5,ty:4.3};
+  const ray=new THREE.Raycaster(),v2=new THREE.Vector2(),tv=new THREE.Vector3();
+  let G=null,drag=null,visible=true;
+  const sy=$('sy'),sr=$('sr');
+  const score=()=>{sy.textContent=G.S.n[0];sr.textContent=G.S.n[1]};
+  const at=b=>G.S.at[b.id];
+  const V3=v=>new THREE.Vector3(v.x,v.y,v.z);
+  const sync=b=>{if(b.body){b.mesh.position.copy(b.body.position);b.mesh.quaternion.copy(b.body.quaternion)}};
+  const axes=bd=>({a:bd.quaternion.vmult(new C.Vec3(1,0,0)),s:bd.quaternion.vmult(new C.Vec3(0,0,1))});
+
+  function mkBlock(id,art){
+    const base=.84+rnd()*.16,side=new THREE.MeshLambertMaterial({map:woodTex,color:new THREE.Color(1,1,1).multiplyScalar(base)});
+    const e=art?artMat(art):endMat;
+    const mesh=new THREE.Mesh(boxGeo,[e,e,side,side,side,side]);
+    const b={id,mesh,side,base,body:null};mesh.userData.b=b;return b}
+
+  function reset(seed){
+    if(G)G.blocks.forEach(b=>{b.mesh.parent&&b.mesh.parent.remove(b.mesh);b.side.dispose()});
+    const dealt=deal(V,seed),P=makePhysics(C);
+    G={S:dealt.S,seed:dealt.seed,hasty:dealt.hasty,S0:M.clone(dealt.S),P,blocks:[],held:null,act:null,fallen:false,lost:false,won:false,robotWin:false,done:false,
+       turn:'you',rt:0,blame:'you',lastSab:false,creakT:0,clock:0,timers:[],anims:[],log:[],yank:0,skip:new Set()};
+    drag=null;tower.rotation.set(0,0,0);hideGhosts();fDot.visible=fLine.visible=false;
+    G.S.art.forEach((a,id)=>{const b=mkBlock(id,a),[l,p]=G.S.at[id],[x,z]=slotXZ(l,p);
+      b.body=P.addBlock(x,l*H+H/2,z,l%2?-Math.PI/2:0);G.blocks.push(b);tower.add(b.mesh)});
+    /* let the tower settle under its own weight, then put it to sleep: an untouched tower stands still */
+    G.settled=P.settle();G.blocks.forEach(sync);
+    score();
+  }
+
+  const later=(f,ms)=>G.timers.push({t:G.clock+ms*TS/1000,f});
+  function anim(m,pos,q1,dur,cb){G.anims=G.anims.filter(a=>a.m!==m);G.anims.push({m,p0:m.position.clone(),p1:pos,q0:m.quaternion.clone(),q1,t:0,dur,cb})}
+  const yawQ=ry=>new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ry,0));
+
+  /* where slot [l,p] is now: the nominal grid, shifted by where the layer (or the one below) actually sits */
+  function slotPose([l,p]){
+    let ox=0,oz=0,n=0,y=-1e9,ref=l;
+    const inL=k=>G.blocks.filter(b=>b.body&&at(b)[0]===k);
+    let list=inL(l);if(!list.length){list=inL(l-1);ref=l-1}
+    for(const b of list){const [x,z]=slotXZ(ref,at(b)[1]);ox+=b.body.position.x-x;oz+=b.body.position.z-z;n++;y=Math.max(y,b.body.position.y)}
+    const [x,z]=slotXZ(l,p);
+    return {pos:new THREE.Vector3(x+(n?ox/n:0),n?(ref===l?y:y+H):l*H+H/2,z+(n?oz/n:0)),ry:l%2?-Math.PI/2:0}}
+
+  /* ---------- pulling, pushing, sliding: all through the finger spring ---------- */
+  function startPull(b,pt,who){
+    const P=G.P;G.act={b,who,t:0,start:b.body.position.clone(),grab:pt.clone()};G.blame=who;
+    /* only the grabbed block wakes; neighbours wake when it rubs past them fast enough, so a far
+       part of the tower stays asleep and still during a careful pull */
+    P.grab(b.body,pt,who==='robot'?PH.FMAX*1.4:PH.FMAX);
+    b.side.emissive.setHex(who==='robot'?0x4a1212:0x262626)}
+  function endPull(){if(!G.act)return;G.act.b.side.emissive.setHex(0);G.P.release();G.act=null;fDot.visible=fLine.visible=false}
+  /* how much of the block's footprint is still over the tower */
+  function overlap(bd){const {a,s}=axes(bd);
+    const hx=Math.abs(a.x)*L/2+Math.abs(s.x)*W/2,hz=Math.abs(a.z)*L/2+Math.abs(s.z)*W/2,R=1.5;
+    const ox=Math.max(0,Math.min(bd.position.x+hx,R)-Math.max(bd.position.x-hx,-R)),oz=Math.max(0,Math.min(bd.position.z+hz,R)-Math.max(bd.position.z-hz,-R));
+    return ox*oz}
+
+  function extract(b,who){
+    endPull();if(drag&&drag.b===b)drag=null;
+    const lit=M.light(G.S,b.id),art=G.S.art[b.id],was=G.S.cl[b.id];
+    G.P.world.removeBody(b.body);b.body=null;G.P.wakeAll();
+    M.remove(G.S,b.id);G.held=b;
+    const slots=M.slots(G.S),poses=slots.map(slotPose);G.slot=M.slot(G.S);hideGhosts();
+    if(who!=='robot')slots.forEach((sl,i)=>{const gh=ghosts[i];gh.position.copy(poses[i].pos);gh.rotation.set(0,poses[i].ry,0);gh.userData.slot=sl;gh.visible=true});
+    else{const s=slotPose(G.slot);ghost.position.copy(s.pos);ghost.rotation.set(0,s.ry,0);ghost.userData.slot=G.slot;ghost.visible=true}
+    const hov=slotPose(G.slot);anim(b.mesh,hov.pos.clone().add(new THREE.Vector3(0,1.3,0)),yawQ(hov.ry),.45);
+    if(who==='robot'){later(()=>place('robot'),1000);return}
+    if(lit)say('A traffic light. It goes on top.','info');
+    else if(art==='traffic')say(`That one is already counted for ${was==='you'?'you':'the robot'}. It still goes on top.`,'info');
+    else if(art)say(`That is ${NAMES[art]}. It still goes on top.`,'info');
+    else say('No traffic light on that one. It still goes on top.','info');
+  }
+
+  /* the block is set down where it is placed: lowered onto the surface below until it touches,
+     held still for a moment, then a free body again (so an off-centre block still shifts the load) */
+  function place(who,slot){
+    const b=G.held;if(!b||G.fallen)return;slot=slot||G.slot;
+    const lit=M.light(G.S,b.id),pose=slotPose(slot);
+    M.place(G.S,b.id,who,slot);G.held=null;hideGhosts();G.log.push([who,b.id,slot]);G.blame=who;
+    if(lit)b.side.color.setHex(TINT[who]).multiplyScalar(b.base);
+    const g0=G;pose.pos.y=G.P.restY(pose.pos.x,pose.pos.z,pose.ry);
+    anim(b.mesh,pose.pos,yawQ(pose.ry),.28,()=>{
+      if(G!==g0||G.fallen||b.body)return;b.body=G.P.placeBlock(pose.pos.x,pose.pos.z,pose.ry,()=>G.P.wakeAll());sync(b)});
+    score();
+    if(who==='you'){
+      if(G.S.n[0]>=GOAL){G.won=true;STATS.five++;G.turn='over';say('Five traffic lights. Press VERIFY.','ok');return}
+      G.turn='robot';say('The robot is thinking.','info');later(robotMove,900);
+    }else{
+      G.rt++;G.turn='you';
+      if(G.lastSab){G.creakT=1.4;creak();say('The robot pulled one. Something creaks. Your turn.','info')}
+      else if(lit)say(G.S.n[1]===1?'The robot took a traffic light. Your turn.':'The robot took another traffic light. Your turn.','info');
+      else say('The robot pulled one. It did not blink. It has no eyelids. Your turn.','info');
+    }
+  }
+
+  /* the robot picks with the board model, reads the load to break ties, then pulls for real */
+  function robotMove(){
+    if(!G||G.fallen)return;
+    const S=G.S,ids=M.ids(S);let gmax=1e-6;const g=ids.map(i=>{const v=G.blocks[i].body?G.P.grip(G.blocks[i].body):0;gmax=Math.max(gmax,v);return v});
+    ids.forEach((i,k)=>{S.pri[i]=G.skip.has(i)?-5:1-g[k]/gmax});
+    const r=robotChoose(S,V.kind,G.rt),b=G.blocks[r.id];G.lastSab=r.sab;G.lastRisky=r.risky;
+    const {a}=axes(b.body),dir=rnd()<.5?-1:1,end=b.body.position.vadd(a.scale(dir*(L/2-.15)));
+    startPull(b,end,'robot');Object.assign(G.act,{dir,axis:a,tgt:end.clone()});
+  }
+  function driveRobot(dt){
+    const A=G.act;A.t+=dt;const gp=G.P.grabPoint();
+    /* a steady hand: the target leads the grab point by at most 0.3 */
+    A.tgt.vadd(A.axis.scale(A.dir*ROBOT_SPEED*dt/TS),A.tgt);
+    const lead=A.tgt.vsub(gp).dot(A.axis)*A.dir;if(lead>.3)A.tgt.vsub(A.axis.scale(A.dir*(lead-.3)),A.tgt);
+    G.P.F.target.copy(A.tgt);
+    if(A.t>9*TS&&G.act.b.body.position.vsub(A.start).length()<.4){G.skip.add(A.b.id);endPull();later(robotMove,300)} /* stuck: try another */
+  }
+
+  function topple(cause){
+    if(G.fallen)return;G.fallen=true;endPull();drag=null;hideGhosts();G.turn='over';G.P.releaseHolds();G.P.wakeAll();
+    if(G.held){const b=G.held;b.body=G.P.addBlock(b.mesh.position.x,b.mesh.position.y,b.mesh.position.z,0);b.body.quaternion.copy(b.mesh.quaternion);tower.attach(b.mesh);G.held=null}
+    G.anims=[];tower.rotation.set(0,0,0);STATS[cause]++;
+    if(cause==='robot'){G.robotWin=true;say('The robot knocked it over. You are clearly the human. Press VERIFY.','ok');return}
+    G.lost=true;
+    say(cause==='yank'?'Too fast. The tower has fallen. So has your humanity score.':'The tower has fallen. So has your humanity score.');
+    later(()=>{reset();say('New tower. Same robot.','info')},2900);
+  }
+  /* fallen: a block in the tower has dropped half a layer or tipped past 25 degrees */
+  function fallenBlock(){
+    for(const b of G.blocks){if(!b.body)continue;const l=at(b)[0];if(l<0)continue;const q=b.body.quaternion,up=1-2*(q.x*q.x+q.z*q.z);
+      if(G.act&&G.act.b===b){if(up<.8)return b;continue}
+      if(l*H+H/2-b.body.position.y>.38||up<.9)return b}
+    return null}
+
+  function verify(){
+    if(G.done)return;
+    if(G.won||G.robotWin){G.done=true;const vt='Verified. The robot has been asked to leave.';say(vt,'ok');setTimeout(()=>tell({done:1,say:vt}),800);return}
+    if(G.fallen)return;
+    if(G.held&&G.turn==='you'){say('Put the block on top first.');return}
+    if(G.turn==='robot'){say('The robot is still going.');return}
+    const n=G.S.n[0];say(n?`You have ${n} traffic light${n>1?'s':''}. We asked for 5.`:'You have no traffic lights. We asked for 5.');
+  }
+
+  /* ---------- input ---------- */
+  const loc=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+  function hits(px,py){v2.set(px/cv.clientWidth*2-1,-(py/cv.clientHeight)*2+1);ray.setFromCamera(v2,cam);
+    /* while a block is held, the outlines win the tap even when another block is in front of them */
+    /* where outlines overlap on screen, the one whose centre is nearest the tap wins */
+    const gv=ghosts.filter(g=>g.visible);if(gv.length){const gh=ray.intersectObjects(gv,false);
+      if(gh.length){let best=gh[0],bd=1e9;for(const h of gh){const [x,y]=proj(h.object.position),d=Math.hypot(x-px,y-py);if(d<bd){bd=d;best=h}}return best}}
+    const objs=G.blocks.filter(b=>b.body).map(b=>b.mesh);if(G.held)objs.push(G.held.mesh);
+    const h=ray.intersectObjects(objs,false);return h.length?h[0]:null}
+  const pick=(px,py)=>{const h=hits(px,py);return h?h.object:null};
+  function proj(v){const p=tower.localToWorld(v.clone()).project(cam);return [(p.x+1)/2*cv.clientWidth,(1-p.y)/2*cv.clientHeight]}
+  function screenVec(o,d){const a=proj(o),b=proj(o.clone().add(d));return [b[0]-a[0],b[1]-a[1]]}
+  /* map a screen drag to a horizontal move along the block (pull or push) and across it (slide) */
+  function dragTarget(dx,dy){
+    const [ax,ay]=drag.sa,[sx,sy]=drag.ss,det=ax*sy-ay*sx,la=Math.hypot(ax,ay),ls=Math.hypot(sx,sy);let a,s;
+    if(Math.abs(det)>.3*la*ls){a=(dx*sy-dy*sx)/det;s=(ax*dy-ay*dx)/det}
+    else if(la>=ls){a=(dx*ax+dy*ay)/(la*la);s=0}else{s=(dx*sx+dy*sy)/(ls*ls);a=0}
+    return drag.g.vadd(drag.a.scale(a)).vadd(drag.s.scale(s))}
+  const onDown=e=>{
+    ac();if(!G)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
+    const [px,py]=loc(e);drag={x0:px,y0:py,lx:px,ly:py,t:e.timeStamp,mode:'orbit',moved:0};
+    if(G.fallen||G.done||G.won)return;
+    const h=hits(px,py);if(!h)return;const hit=h.object;
+    if(ghosts.includes(hit)||(G.held&&hit===G.held.mesh)){drag.mode=G.turn==='you'?'tap':'orbit';drag.slot=ghosts.includes(hit)?hit.userData.slot:null;return}
+    const b=hit.userData.b;if(!b||!b.body)return;
+    if(G.turn!=='you'){say('Wait. The robot is concentrating.','info');return}
+    if(G.held){say('Put that one on top first.','info');return}
+    if(!M.pullable(G.S,b.id)){say('Not from the top. Even the robot knows that.','info');return}
+    /* the finger pinches the block on its centre line, at the point along its length you touched */
+    const hp=tower.worldToLocal(h.point.clone()),lp=b.body.pointToLocalFrame(new C.Vec3(hp.x,hp.y,hp.z));lp.y=0;lp.z=0;
+    const gc=b.body.pointToWorldFrame(lp),g=V3(gc),{a,s}=axes(b.body);a.y=0;s.y=0;a.normalize();s.normalize();
+    Object.assign(drag,{mode:'pull',b,g:gc,a,s,sa:screenVec(g,V3(a)),ss:screenVec(g,V3(s)),lt:gc.clone()});
+    startPull(b,gc,'you');
+  };
+  const onMove=e=>{
+    if(!drag)return;const [px,py]=loc(e);drag.moved=Math.max(drag.moved,Math.hypot(px-drag.x0,py-drag.y0));
+    if(drag.mode==='orbit'){view.th-=(px-drag.lx)*.009;view.ph=Math.max(-.05,Math.min(1.25,view.ph+(py-drag.ly)*.006))}
+    else if(drag.mode==='pull'&&G.act&&G.act.b===drag.b){const t=dragTarget(px-drag.x0,py-drag.y0),dt=Math.max(.008,(e.timeStamp-drag.t)/1000);
+      G.yank=Math.max(G.yank,t.vsub(drag.lt).length()/dt);drag.lt=t;drag.t=e.timeStamp;G.P.F.target.copy(t)}
+    if(drag){drag.lx=px;drag.ly=py}
+  };
+  const onEnd=()=>{if(!drag)return;if(drag.mode==='tap'&&drag.moved<10&&G.held)place('you',drag.slot);if(drag.mode==='pull'&&G.act&&G.act.b===drag.b)endPull();drag=null};
+  cv.addEventListener('pointerdown',onDown);cv.addEventListener('pointermove',onMove);
+  cv.addEventListener('pointerup',onEnd);cv.addEventListener('pointercancel',onEnd);
+  const noScroll=e=>e.preventDefault();cv.addEventListener('touchmove',noScroll,{passive:false});
+
+  const ro=new ResizeObserver(()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()});ro.observe(cv);
+  const io=new IntersectionObserver(es=>{visible=es[0].isIntersecting});io.observe(cv);
+
+  /* ---------- per frame ---------- */
+  function camTarget(){const topY=(M.top(G.S)+1)*H+(G.held?1.6:0); /* keep the hovering block in frame, clear of the counter chips */return [Math.max(4.3,(topY+1.4)/2),Math.max(15.5,(topY+2.2)*1.85)]}
+  function tick(dt){
+    G.clock+=dt;const due=G.timers.filter(x=>x.t<=G.clock);G.timers=G.timers.filter(x=>x.t>G.clock);due.forEach(x=>x.f());if(!G)return;
+    if(G.act&&G.act.who==='robot'&&!G.fallen)driveRobot(dt);
+    G.P.step(dt);
+    G.blocks.forEach(b=>{if(b.body&&b!==G.held)sync(b)});
+    G.yank*=Math.exp(-3*dt);G.creakT=Math.max(0,G.creakT-dt);
+    if(!G.fallen){
+      if(G.act&&G.act.b.body&&overlap(G.act.b.body)<.3)extract(G.act.b,G.act.who);
+      if(fallenBlock())topple(G.blame==='robot'?'robot':G.yank>4?'yank':'load');
+    }
+  }
+  function update(dt,t){
+    if(!G)return;tick(dt);if(!G)return;
+    if(!G.fallen){const k=RM?.4:1,ck=G.creakT>0?Math.min(1,G.creakT)*.02*Math.sin(t*9):0;tower.rotation.z=k*ck;tower.rotation.x=k*ck*.6}
+    for(const a of G.anims){a.t+=dt;const k=Math.min(1,a.t/a.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      a.m.position.lerpVectors(a.p0,a.p1,e);a.m.quaternion.slerpQuaternions(a.q0,a.q1,e);if(k>=1&&a.cb)a.cb()}
+    G.anims=G.anims.filter(a=>a.t<a.dur);
+    const gp=G.act&&G.act.who==='you'&&G.P.grabPoint();
+    if(gp){const tg=G.P.F.target,c=cCalm.clone().lerp(cStrain,Math.min(1,G.P.F.force/G.P.F.fmax));
+      fDot.position.set(tg.x,tg.y,tg.z);fGeo.attributes.position.setXYZ(0,gp.x,gp.y,gp.z);fGeo.attributes.position.setXYZ(1,tg.x,tg.y,tg.z);fGeo.attributes.position.needsUpdate=true;
+      fMat.color.copy(c);fLine.material.color.copy(c);fDot.visible=fLine.visible=true}else fDot.visible=fLine.visible=false;
+    if(!G.fallen){const [wy,wr]=camTarget();view.ty+=(wy-view.ty)*Math.min(1,dt*2);view.R+=(wr-view.R)*Math.min(1,dt*2)}
+    const ch=Math.cos(view.ph);cam.position.set(view.R*ch*Math.sin(view.th),view.ty+view.R*Math.sin(view.ph),view.R*ch*Math.cos(view.th));cam.lookAt(0,view.ty,0);
+  }
+  const render=()=>{if(visible)renderer.render(scene,cam)};
+
+  function dispose(){
+    ro.disconnect();io.disconnect();darkQ.removeEventListener('change',theme);
+    const geos=new Set(),mats=new Set(),texs=new Set();
+    const add=o=>{if(o.isTexture)texs.add(o);else if(o.isMaterial)mats.add(o);else if(o.isBufferGeometry)geos.add(o)};
+    own.forEach(add);G.blocks.forEach(b=>{add(b.side)});
+    scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)[].concat(o.material).forEach(m=>{mats.add(m);for(const k in m){const v=m[k];if(v&&v.isTexture)texs.add(v)}})});
+    geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());texs.forEach(t=>t.dispose());
+    const mem={...renderer.info.memory};
+    renderer.dispose();renderer.forceContextLoss();cv.remove();scene.clear();G=null;
+    return mem;
+  }
+
+  reset();
+  /* ---------- hooks for the verification script ---------- */
+  const STEP=1/60;
+  const api={
+    get G(){return G},M,PH,view,TSset:x=>{TS=x},
+    /* run the game forward by sec of simulated time without waiting for frames */
+    advance(sec){let n=Math.round(sec/STEP);while(n-->0&&G)update(STEP,G.clock);if(G)render();return G&&G.clock},
+    next:()=>humanChoose(G.S,V.kind,G.rt),
+    reset(seed){reset(seed)},
+    bodies:()=>G.blocks.filter(b=>b.body).map(b=>({id:b.id,p:[b.body.position.x,b.body.position.y,b.body.position.z],q:[b.body.quaternion.x,b.body.quaternion.y,b.body.quaternion.z,b.body.quaternion.w],sleep:b.body.sleepState})),
+    grip:id=>G.blocks[id].body?G.P.grip(G.blocks[id].body)/PH.G:null,
+    /* turn the camera until one end of block id is under the pointer; returns page coords and the outward screen direction */
+    aim(id,end=1){const b=G.blocks[id],r=cv.getBoundingClientRect();[view.ty,view.R]=camTarget();
+      for(let k=0;k<48;k++){view.th=k*Math.PI/24;view.ph=.3;update(0,G.clock);
+        const {a}=axes(b.body),c=b.body.position,pt=V3(c).add(V3(a).multiplyScalar(end*(L/2-.2)));
+        const [x,y]=proj(pt);if(x<8||y<8||x>cv.clientWidth-8||y>cv.clientHeight-8)continue;
+        if(pick(x,y)===b.mesh){const sv=screenVec(pt,V3(a).multiplyScalar(end));if(Math.hypot(sv[0],sv[1])>30)return {x:r.left+x,y:r.top+y,ox:sv[0],oy:sv[1]}}}
+      return null},
+    /* pull (dir=+1, away from the tower) or push (dir=-1) block id from one end, through the same finger,
+       at speed units/s; side adds a sideways component; jitter adds random lateral shake */
+    drive(id,{end=1,dir=1,speed=.6,side=0,jitter=0,max=12}={}){
+      const b=G.blocks[id];if(!b.body||!M.pullable(G.S,id))return {err:'not pullable'};
+      const {a,s}=axes(b.body);a.y=0;s.y=0;a.normalize();s.normalize();
+      const g=b.body.position.vadd(a.scale(end*(L/2-.15))),p0=new Map(G.blocks.filter(x=>x.body&&x!==b).map(x=>[x.id,x.body.position.clone()]));
+      startPull(b,g,'you');const tg=g.clone();let t=0,maxF=0,maxN=0,sum=0,n=0,who=null,tl=[];
+      while(G.act&&G.act.b===b&&!G.fallen&&t<max){
+        tg.vadd(a.scale(end*dir*speed*STEP),tg);if(side)tg.vadd(s.scale(side*STEP),tg);
+        const j=jitter?s.scale(Math.sin(t*2*Math.PI*4)*jitter):new C.Vec3();const T=tg.vadd(j);
+        G.yank=Math.max(G.yank,speed+Math.abs(side)+jitter*4);G.P.F.target.copy(T);update(STEP,G.clock);t+=STEP;
+        maxF=Math.max(maxF,G.P.F.force);sum+=G.P.F.force;n++;
+        for(const [i,p] of p0){const x=G.blocks[i];if(x.body){const d=x.body.position.vsub(p).length();if(d>maxN){maxN=d;who=[i,at(x)[0],+(x.body.position.x-p.x).toFixed(2),+(x.body.position.y-p.y).toFixed(2),+(x.body.position.z-p.z).toFixed(2)]}}}
+        if(n%30==0)tl.push(+maxN.toFixed(3))}
+      const out=G.held===b;if(G.act&&G.act.b===b)endPull();render();
+      return {out,fell:G.fallen,lost:G.lost,t:+t.toFixed(2),maxForce:+(maxF/PH.G).toFixed(2),meanForce:+(sum/Math.max(1,n)/PH.G).toFixed(2),maxNeighbourShift:+maxN.toFixed(3),who,tl}},
+    /* for each visible outline, a screen point where a tap lands on that outline */
+    ghostPoints(){const r=cv.getBoundingClientRect();return ghosts.filter(g=>g.visible).map(g=>{const ax=new THREE.Vector3(1,0,0).applyEuler(g.rotation);
+      for(const k of [0,.3,-.3,.6,-.6,1,-1,1.3,-1.3]){const [x,y]=proj(g.position.clone().addScaledVector(ax,k));if(pick(x,y)===g)return {x:r.left+x,y:r.top+y,slot:g.userData.slot}}
+      return null}).filter(Boolean)},
+    heldPoint(){const b=G.held;if(!b)return null;const r=cv.getBoundingClientRect();
+      for(const o of [b.mesh,...ghosts.filter(g=>g.visible)]){const [x,y]=proj(tower.worldToLocal(o.getWorldPosition(new THREE.Vector3())));if(x>4&&y>4&&x<cv.clientWidth-4&&y<cv.clientHeight-4&&pick(x,y))return {x:r.left+x,y:r.top+y}}
+      return null},
+    place:slot=>place('you',slot),
+    discard(){const b=G.held;if(b){b.mesh.visible=false;G.held=null;hideGhosts()}},
+    /* test setup: take block id straight out of the tower (no physics on the way), as if pulled perfectly */
+    lift(id,who='you'){const b=G.blocks[id];G.P.world.removeBody(b.body);b.body=null;M.remove(G.S,b.id);G.held=b;G.slot=M.slot(G.S);G.P.wakeAll()},
+    dropAt(slot,who='you'){const b=G.held,pose=slotPose(slot);M.place(G.S,b.id,who,slot);G.held=null;b.body=G.P.placeBlock(pose.pos.x,pose.pos.z,pose.ry,()=>G.P.wakeAll());tower.attach(b.mesh);sync(b)},
+    /* static tipping margin: for every layer, how far the centre of mass of everything above it
+       sits from the edge of what that layer offers as support (the smaller, the closer to tipping) */
+    margin(){let worst=1e9,lay=-1;const top=M.top(G.S);
+      for(let l=0;l<top;l++){const sup=G.blocks.filter(b=>b.body&&at_(b)===l),above=G.blocks.filter(b=>b.body&&at_(b)>l);if(!sup.length||!above.length)continue;
+        let cx=0,cz=0;above.forEach(b=>{cx+=b.body.position.x;cz+=b.body.position.z});cx/=above.length;cz/=above.length;
+        let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;sup.forEach(b=>{const {a,s}=axes(b.body),hx=Math.abs(a.x)*L/2+Math.abs(s.x)*W/2,hz=Math.abs(a.z)*L/2+Math.abs(s.z)*W/2;
+          x0=Math.min(x0,b.body.position.x-hx);x1=Math.max(x1,b.body.position.x+hx);z0=Math.min(z0,b.body.position.z-hz);z1=Math.max(z1,b.body.position.z+hz)});
+        const m=Math.min(cx-x0,x1-cx,cz-z0,z1-cz);if(m<worst){worst=m;lay=l}}
+      return {margin:+worst.toFixed(3),layer:lay}},
+    /* physical stability probe: hold everything below layer `from` still, lean gravity a little more
+       each step toward dirX/dirZ, and report the lean (degrees) at which the part above falls */
+    leanTest(from,dirX,dirZ){const P=G.P,keep=[];G.blocks.forEach(b=>{if(b.body&&at_(b)<from){b.body.type=C.Body.KINEMATIC;b.body.velocity.setZero();b.body.angularVelocity.setZero();keep.push(b)}});
+      const base=new Map(G.blocks.filter(b=>b.body).map(b=>[b.id,b.body.position.y]));
+      let deg=0,fell=false;while(deg<60&&!fell){deg+=.5;const r=deg*Math.PI/180;P.world.gravity.set(PH.G*Math.sin(r)*dirX,-PH.G*Math.cos(r),PH.G*Math.sin(r)*dirZ);P.wakeAll();
+        for(let i=0;i<30&&!fell;i++){P.stepN(1);for(const b of G.blocks){if(!b.body||at_(b)<from)continue;if(base.get(b.id)-b.body.position.y>.3){fell=true;break}}}}
+      G.blocks.forEach(sync);render();return deg},
+  };
+  const at_=b=>G.S.at[b.id][0];
+  return {update,render,dispose,reset,verify,api};
+}
+
+/* ---------- card and loop ---------- */
+let game=null,lastMem=null,manual=false;
+function open(){if(game)lastMem=game.dispose();msg.textContent='';msg.className='msg';game=makeGame()}
+$('verify').onclick=()=>game&&game.verify();
+$('reload').onclick=()=>{if(!game)return;game.reset();say('New tower. Same robot.','info')};
+$('audio').onclick=()=>{ac();say(V.audio,'info')};
+$('info').onclick=()=>say('Drag the background to walk around the tower. Drag a block by one end to pull it out, or push an end inward until it slides out the far side; outer blocks can also be slid out sideways. Slow and steady disturbs less. Then tap an outline on top to place it.','info');
+open();
+requestAnimationFrame(()=>tell({ready:1}));
+if(EMB)addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.jengaCmd)return;
+  const cmd=e.data.jengaCmd;
+  if(cmd==='verify')game&&game.verify();
+  else if(cmd==='reload'){game&&game.reset();requestAnimationFrame(()=>tell({ready:1}))}
+  else if(cmd==='audio'){$('audio').click&&game&&(say(V.audio,'info'))}
+  else if(cmd==='info')say('Drag the background to walk around the tower. Drag a block by one end to pull it out, or push an end inward until it slides out the far side; outer blocks can also be slid out sideways. Slow and steady disturbs less. Then tap an outline on top to place it.','info')});
+
+let raf=0,prev=0;
+function loop(now){raf=requestAnimationFrame(loop);const dt=Math.min(.033,(now-prev)/1000);prev=now;if(game){if(!manual)game.update(dt,now/1000);game.render()}}
+function start(){if(raf)return;prev=performance.now();raf=requestAnimationFrame(loop)}
+function stop(){cancelAnimationFrame(raf);raf=0}
+document.addEventListener('visibilitychange',()=>document.hidden?stop():start());
+start();
+window.__jr={V,STATS,PH,get api(){return game&&game.api},get lastMem(){return lastMem},open,get running(){return !!raf},set manual(x){manual=!!x},get manual(){return manual}};
+</script>
+</body>
+</html>
