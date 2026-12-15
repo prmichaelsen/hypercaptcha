@@ -373,7 +373,7 @@ export class CreateJob extends DurableObject {
     meta.status = 'building'; meta.step = 'feedback'; meta.attempts = 0;
     meta.roundCap = meta.round + FEEDBACK_ROUNDS;
     meta.changes = [...(meta.changes || []), { t: Date.now(), text: meta.feedback }];
-    await this.say(meta, `Change requested: "${meta.feedback.slice(0, 120)}"`);
+    await this.say(meta, `Change: "${meta.feedback.slice(0, 120)}"`);
     await this.ctx.storage.setAlarm(Date.now());
     return { ok: true };
   }
