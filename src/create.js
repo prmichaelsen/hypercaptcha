@@ -318,15 +318,22 @@ export class CreateJob extends DurableObject {
   async start(id, prompt) {
     if (await this.meta()) return { error: 'exists' };
     const now = Date.now();
+    const creatorToken = rid();
     const meta = {
       id, prompt, status: 'building', step: 'plan', round: 0, roundCap: ROUND_CAP,
       plan: null, issues: [], feedback: null, tune: {}, tuning: [], versions: [],
       final: null, cost: 0, attempts: 0, error: null,
       createdAt: now, updatedAt: now, tuningAt: null, doneAt: null, steps: [],
+      creatorToken,
     };
     await this.ctx.storage.put({ meta, log: [{ t: now, text: 'Request received.' }] });
     await this.ctx.storage.setAlarm(now);
-    return { id };
+    return { id, creatorToken };
+  }
+
+  async getCreatorToken() {
+    const meta = await this.meta();
+    return meta?.creatorToken || null;
   }
 
   // Public view for the page: everything except the HTML.
@@ -519,5 +526,98 @@ export class CreateJob extends DurableObject {
     }
 
     return { error: 'unknown step ' + step };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Gallery: opt-in public listing of finished creations with moderation.
+
+export class Gallery extends DurableObject {
+  // Add a creation. verdict: 'ok' | 'rejected'.
+  // Stores all entries; only 'ok' non-hidden ones appear in list().
+  async add(jobId, title, verdict) {
+    const existing = await this.ctx.storage.get('g:' + jobId);
+    if (existing) return { ok: true, already: true, verdict: existing.moderationVerdict };
+    const entry = { jobId, title, addedAt: Date.now(), hidden: false, moderationVerdict: verdict, reportedBy: [] };
+    const idx = (await this.ctx.storage.get('idx')) || [];
+    if (verdict === 'ok') {
+      idx.unshift({ jobId, addedAt: entry.addedAt, hidden: false });
+      if (idx.length > 500) idx.length = 500;
+    }
+    await this.ctx.storage.put({ ['g:' + jobId]: entry, idx });
+    return { ok: true, verdict };
+  }
+
+  // Remove a creation entirely from the gallery (creator action).
+  async remove(jobId) {
+    const existing = await this.ctx.storage.get('g:' + jobId);
+    if (!existing) return { ok: true, notFound: true };
+    await this.ctx.storage.delete('g:' + jobId);
+    const idx = (await this.ctx.storage.get('idx')) || [];
+    await this.ctx.storage.put('idx', idx.filter(e => e.jobId !== jobId));
+    return { ok: true };
+  }
+
+  // Single entry state (for play page to check gallery membership).
+  async entryFor(jobId) {
+    const e = await this.ctx.storage.get('g:' + jobId);
+    if (!e) return null;
+    return { jobId: e.jobId, title: e.title, addedAt: e.addedAt, hidden: e.hidden, moderationVerdict: e.moderationVerdict, reportCount: (e.reportedBy || []).length };
+  }
+
+  // Record a report from a visitor (keyed by IP). 3 distinct reporters hides the entry.
+  async report(jobId, visitorKey) {
+    const entry = await this.ctx.storage.get('g:' + jobId);
+    if (!entry) return { notFound: true };
+    if (!Array.isArray(entry.reportedBy)) entry.reportedBy = [];
+    if (!entry.reportedBy.includes(visitorKey)) {
+      entry.reportedBy.push(visitorKey);
+      const shouldHide = entry.reportedBy.length >= 3;
+      if (shouldHide && !entry.hidden) {
+        entry.hidden = true;
+        const idx = (await this.ctx.storage.get('idx')) || [];
+        const item = idx.find(e => e.jobId === jobId);
+        if (item) item.hidden = true;
+        await this.ctx.storage.put({ ['g:' + jobId]: entry, idx });
+      } else {
+        await this.ctx.storage.put('g:' + jobId, entry);
+      }
+    }
+    return { hidden: entry.hidden, reportCount: entry.reportedBy.length };
+  }
+
+  // List gallery entries, newest first, skipping hidden.
+  async list(cursor, limit = 20) {
+    const idx = (await this.ctx.storage.get('idx')) || [];
+    const visible = idx.filter(e => !e.hidden);
+    let offset = 0;
+    if (cursor) { const i = visible.findIndex(e => e.jobId === cursor); offset = i >= 0 ? i + 1 : 0; }
+    const page = visible.slice(offset, offset + limit);
+    if (!page.length) return { entries: [], next: null };
+    const map = await this.ctx.storage.get(page.map(e => 'g:' + e.jobId));
+    const entries = page.map(e => { const d = map.get('g:' + e.jobId); return d ? { jobId: d.jobId, title: d.title, addedAt: d.addedAt } : null; }).filter(Boolean);
+    const next = offset + limit < visible.length ? (page[page.length - 1]?.jobId || null) : null;
+    return { entries, next };
+  }
+
+  // Admin: list hidden entries (reported or moderation-hidden).
+  async listHidden() {
+    const idx = (await this.ctx.storage.get('idx')) || [];
+    const hidden = idx.filter(e => e.hidden);
+    if (!hidden.length) return [];
+    const map = await this.ctx.storage.get(hidden.map(e => 'g:' + e.jobId));
+    return hidden.map(e => { const d = map.get('g:' + e.jobId); return d ? { jobId: d.jobId, title: d.title, addedAt: d.addedAt, reportCount: (d.reportedBy || []).length } : null; }).filter(Boolean);
+  }
+
+  // Admin: restore a hidden entry.
+  async unhide(jobId) {
+    const entry = await this.ctx.storage.get('g:' + jobId);
+    if (!entry) return { notFound: true };
+    entry.hidden = false;
+    const idx = (await this.ctx.storage.get('idx')) || [];
+    const item = idx.find(e => e.jobId === jobId);
+    if (item) item.hidden = false;
+    await this.ctx.storage.put({ ['g:' + jobId]: entry, idx });
+    return { ok: true };
   }
 }

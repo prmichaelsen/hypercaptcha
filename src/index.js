@@ -1,5 +1,5 @@
-import { CreateJob, SpendMeter, budget, newJobId, validJobId, OUT_OF_BUDGET, costOf, extractHtml, SYSTEM, meter, GATEWAY, MODEL } from './create.js';
-export { CreateJob, SpendMeter };
+import { CreateJob, SpendMeter, Gallery, budget, newJobId, validJobId, OUT_OF_BUDGET, costOf, extractHtml, SYSTEM, meter, GATEWAY, MODEL } from './create.js';
+export { CreateJob, SpendMeter, Gallery };
 
 // Serves one site on two domains. The brand name follows the hostname; no redirect.
 const BRANDS = { 'hypercaptcha.com': 'Hypercaptcha', 'captchapocalypse.com': 'Captchapocalypse' };
@@ -263,6 +263,121 @@ async function createApi(request, env, path) {
   return json({ error: 'Not found' }, 404);
 }
 
+// ---------------------------------------------------------------------------
+// Gallery API helpers.
+
+const gallery = env => env.GALLERY.get(env.GALLERY.idFromName('global'));
+
+const GALLERY_MOD_PROMPT = `You moderate a user-submitted CAPTCHA for a family-friendly public gallery.
+The CAPTCHA title is in <title> and the maker's original request is in <request>.
+Approve it if the CAPTCHA idea is harmless, creative, or funny.
+Reject it only if the title or request contains: hate speech, sexual content, graphic violence, real people's names used negatively, impersonation of real login pages or financial services, or content clearly inappropriate for a general audience.
+Reply with JSON only: {"ok":true,"reason":""}`;
+
+async function moderateForGallery(env, title, prompt) {
+  try {
+    const r = await fetch('https://gateway.reflecttech.ai/v1/messages', {
+      method: 'POST', signal: AbortSignal.timeout(10000),
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${env.GATEWAY_TOKEN}`, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: 'claude-haiku-5-5', max_tokens: 256,
+        messages: [{ role: 'user', content: `${GALLERY_MOD_PROMPT}\n<title>${String(title).slice(0, 100)}</title>\n<request>${String(prompt).slice(0, 400)}</request>` }],
+      }),
+    });
+    if (!r.ok) return { ok: false, reason: 'Moderation service unavailable.' };
+    const j = firstJson(((await r.json()).content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
+    if (!j || typeof j.ok !== 'boolean') return { ok: false, reason: 'Could not read moderation result.' };
+    return { ok: j.ok === true, reason: String(j.reason || '') };
+  } catch (e) {
+    console.log('gallery moderation failed', String(e));
+    return { ok: false, reason: 'Moderation service unavailable.' };
+  }
+}
+
+async function galleryApi(request, env, path) {
+  const m = request.method;
+
+  // GET /api/gallery?cursor= — paginated list
+  if (path === '/api/gallery' && m === 'GET') {
+    const cursor = new URL(request.url).searchParams.get('cursor') || null;
+    return json(await gallery(env).list(cursor, 20));
+  }
+
+  // GET /api/gallery/entry/<id> — single entry state
+  const entryM = path.match(/^\/api\/gallery\/entry\/([0-9a-f]{20})$/);
+  if (entryM) {
+    if (!validJobId(entryM[1])) return json({ error: 'Not found' }, 404);
+    const e = await gallery(env).entryFor(entryM[1]);
+    return json(e || { notFound: true });
+  }
+
+  // POST /api/gallery/add — opt-in with moderation
+  if (path === '/api/gallery/add' && m === 'POST') {
+    const b = await body(request);
+    const id = String(b.id || '');
+    if (!validJobId(id)) return json({ error: 'Not found' }, 404);
+    // Check if already moderated
+    const existing = await gallery(env).entryFor(id);
+    if (existing) {
+      if (existing.moderationVerdict === 'rejected') return json({ ok: false, rejected: true });
+      return json({ ok: true, already: true });
+    }
+    // Get job state
+    const st = await job(env, id).state();
+    if (!st || st.status !== 'done') return json({ error: 'Not found' }, 404);
+    const title = st.plan?.title || st.plan?.challenge || '';
+    const prompt = st.prompt || '';
+    // Check budget (moderation costs a little)
+    if (!(await budget(env)).ok) return json({ error: OUT_OF_BUDGET, budget: true }, 429);
+    const mod = await moderateForGallery(env, title, prompt);
+    await gallery(env).add(id, title, mod.ok ? 'ok' : 'rejected');
+    if (!mod.ok) return json({ ok: false, rejected: true });
+    return json({ ok: true });
+  }
+
+  // POST /api/gallery/remove — creator only (requires creatorToken)
+  if (path === '/api/gallery/remove' && m === 'POST') {
+    const b = await body(request);
+    const id = String(b.id || '');
+    const creatorToken = String(b.creatorToken || '');
+    if (!validJobId(id) || !creatorToken) return json({ error: 'Unauthorized' }, 401);
+    const token = await job(env, id).getCreatorToken();
+    if (!token || token !== creatorToken) return json({ error: 'Unauthorized' }, 401);
+    await gallery(env).remove(id);
+    return json({ ok: true });
+  }
+
+  // POST /api/gallery/report — visitor report (IP-keyed, 3 = hide)
+  if (path === '/api/gallery/report' && m === 'POST') {
+    const b = await body(request);
+    const id = String(b.id || '');
+    if (!validJobId(id)) return json({ error: 'Not found' }, 404);
+    const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'anon';
+    const result = await gallery(env).report(id, ip);
+    if (result.notFound) return json({ error: 'Not found' }, 404);
+    return json(result);
+  }
+
+  // GET /api/gallery/admin — list hidden entries (admin only)
+  if (path === '/api/gallery/admin' && m === 'GET') {
+    const tok = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!env.GALLERY_ADMIN_TOKEN || tok !== env.GALLERY_ADMIN_TOKEN) return json({ error: 'Unauthorized' }, 401);
+    return json({ entries: await gallery(env).listHidden() });
+  }
+
+  // POST /api/gallery/admin/unhide — restore a hidden entry (admin only)
+  if (path === '/api/gallery/admin/unhide' && m === 'POST') {
+    const tok = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!env.GALLERY_ADMIN_TOKEN || tok !== env.GALLERY_ADMIN_TOKEN) return json({ error: 'Unauthorized' }, 401);
+    const b = await body(request);
+    const id = String(b.id || '');
+    if (!validJobId(id)) return json({ error: 'Not found' }, 404);
+    return json(await gallery(env).unhide(id));
+  }
+
+  return json({ error: 'Not found' }, 404);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -272,9 +387,23 @@ export default {
     if (request.method === 'POST' && path === '/api/create-fast') return createFast(request, env);
     if (path === '/api/create' || path.startsWith('/api/create/') || path.startsWith('/api/c/')) return createApi(request, env, path);
     if (request.method === 'POST' && path === '/api/circle') return judgeCircle(request, env);
+    if (path === '/api/gallery' || path.startsWith('/api/gallery/')) return galleryApi(request, env, path);
     // Old /create/<id> job links redirect to /create-advanced/<id>.
     const oldJob = path.match(/^\/create\/([0-9a-f]{20})\/?$/);
     if (oldJob) return Response.redirect(url.origin + '/create-advanced/' + oldJob[1], 301);
+    // /gallery — opt-in public gallery of player-made CAPTCHAs.
+    if (path === '/gallery' || path === '/gallery/') {
+      const host1 = url.hostname.replace(/^www\./, '');
+      const brand1 = BRANDS[host1] || 'Captchapocalypse';
+      let res1 = await env.ASSETS.fetch(new Request(new URL('/gallery', url), request));
+      if (!res1.headers.get('content-type')?.includes('text/html')) return res1;
+      const galTitle = `Gallery — ${brand1}`;
+      return new HTMLRewriter()
+        .on('title[data-brand-title]', { element(e) { e.setInnerContent(galTitle); } })
+        .on('meta[data-brand-og]', { element(e) { e.setAttribute('content', galTitle); } })
+        .on('[data-brand]', { element(e) { e.setInnerContent(brand1); } })
+        .transform(res1);
+    }
     // /levels — directory of all playable levels.
     if (path === '/levels' || path === '/levels/') {
       const host0 = url.hostname.replace(/^www\./, '');

@@ -100,6 +100,13 @@ textarea{font:16px Inter,sans-serif;width:100%;padding:12px;border:1px solid var
 .share svg,.vb svg{width:18px;height:18px}
 input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .mk{display:inline-flex;align-items:center;text-decoration:none}
+.gal-sec{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.gal-sec .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gal-sec p{font-size:14px;color:var(--muted);margin:0 0 10px}
+.gal-sec .vb{min-height:40px;font-size:14px;padding:0 16px}
+.gal-sec .vb.rpt{color:var(--bad);border-color:var(--bad)}
+.gal-msg{font-size:14px;margin-top:8px;min-height:18px;color:var(--muted)}
+.gal-msg.ok{color:var(--ok)}.gal-msg.bad{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -109,6 +116,16 @@ input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
     <iframe class="frame" id="frame" title="CAPTCHA" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
     <div class="done" id="done" role="status"></div>
     <div class="row"><a class="vb gb mk" href="/create">MAKE YOUR OWN</a></div>
+    <div class="gal-sec" id="galSec" hidden>
+      <p id="galDesc">Share this CAPTCHA in the public gallery so others can play it.</p>
+      <div class="row">
+        <button class="vb gb" id="galAdd" hidden>ADD TO GALLERY</button>
+        <button class="vb gb" id="galRemove" hidden>REMOVE FROM GALLERY</button>
+        <a class="vb gb mk" href="/gallery" id="galView" hidden>VIEW IN GALLERY</a>
+        <button class="vb gb rpt" id="galReport" hidden>REPORT</button>
+      </div>
+      <div class="gal-msg" id="galMsg" role="status"></div>
+    </div>
   </section>
   <div class="msg bad" id="msg" role="status"></div>
 </main>
@@ -123,11 +140,98 @@ function harden(src){
 }
 let solved=false;
 const id=(location.pathname.match(/^\/c\/([0-9a-f]{20})\/?$/)||[])[1];
+
+// Gallery state management.
+let galState=null; // 'not-listed'|'listed'|'rejected'|'hidden'
+let isCreator=false;
+let galBusy=false;
+function galMsg(t,cls=''){const el=$('galMsg');el.textContent=t;el.className='gal-msg'+(cls?' '+cls:'');}
+function renderGal(){
+  if(!galState)return;
+  $('galSec').hidden=false;
+  if(galState==='rejected'){
+    $('galDesc').textContent='This CAPTCHA was not suitable for the public gallery.';
+    $('galAdd').hidden=true;$('galRemove').hidden=true;$('galView').hidden=true;$('galReport').hidden=true;
+    return;
+  }
+  if(galState==='not-listed'){
+    $('galDesc').textContent='Share this CAPTCHA in the public gallery so others can play it.';
+    $('galAdd').hidden=false;$('galRemove').hidden=true;$('galView').hidden=true;$('galReport').hidden=true;
+    return;
+  }
+  if(galState==='listed'){
+    $('galDesc').textContent='This CAPTCHA is in the public gallery.';
+    $('galAdd').hidden=true;
+    $('galRemove').hidden=!isCreator;
+    $('galView').hidden=false;
+    $('galReport').hidden=false;
+    return;
+  }
+  if(galState==='hidden'){
+    $('galDesc').textContent='This CAPTCHA has been hidden from the gallery.';
+    $('galAdd').hidden=true;$('galRemove').hidden=true;$('galView').hidden=true;$('galReport').hidden=true;
+    return;
+  }
+}
+async function loadGalState(){
+  if(!id)return;
+  try{
+    const r=await fetch('/api/gallery/entry/'+id);
+    if(!r.ok){galState='not-listed';}
+    else{
+      const d=await r.json();
+      if(d.notFound)galState='not-listed';
+      else if(d.moderationVerdict==='rejected')galState='rejected';
+      else if(d.hidden)galState='hidden';
+      else galState='listed';
+    }
+  }catch{galState='not-listed';}
+  try{const ct=localStorage.getItem('cyo_ct_'+id);if(ct)isCreator=true;}catch{}
+  renderGal();
+}
+$('galAdd').addEventListener('click',async()=>{
+  if(galBusy)return;galBusy=true;$('galAdd').disabled=true;galMsg('Adding to gallery…');
+  try{
+    const r=await fetch('/api/gallery/add',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id})});
+    const d=await r.json().catch(()=>null);
+    if(r.ok&&d?.ok){galState='listed';galMsg('Added to the gallery.','ok');}
+    else if(d?.rejected){galState='rejected';galMsg('This CAPTCHA was not suitable for the public gallery.');}
+    else if(d?.budget){galMsg('Gallery is busy. Try again later.');}
+    else{galMsg('Could not add to gallery. Try again.');}
+  }catch{galMsg('Could not add to gallery. Try again.');}
+  $('galAdd').disabled=false;galBusy=false;renderGal();
+});
+$('galRemove').addEventListener('click',async()=>{
+  if(galBusy)return;galBusy=true;$('galRemove').disabled=true;galMsg('Removing from gallery…');
+  let ct='';try{ct=localStorage.getItem('cyo_ct_'+id)||'';}catch{}
+  try{
+    const r=await fetch('/api/gallery/remove',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,creatorToken:ct})});
+    const d=await r.json().catch(()=>null);
+    if(r.ok&&d?.ok){galState='not-listed';galMsg('Removed from gallery.','ok');}
+    else{galMsg('Could not remove. Try again.');}
+  }catch{galMsg('Could not remove. Try again.');}
+  $('galRemove').disabled=false;galBusy=false;renderGal();
+});
+$('galReport').addEventListener('click',async()=>{
+  if(galBusy)return;galBusy=true;$('galReport').disabled=true;galMsg('Reporting…');
+  try{
+    const r=await fetch('/api/gallery/report',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id})});
+    const d=await r.json().catch(()=>null);
+    if(r.ok){
+      $('galReport').hidden=true;
+      if(d?.hidden){galState='hidden';galMsg('Reported. This CAPTCHA has been hidden from the gallery.');}
+      else{galMsg('Report recorded. Thank you.');}
+    }else{galMsg('Could not send report. Try again.');}
+  }catch{galMsg('Could not send report. Try again.');}
+  $('galReport').disabled=false;galBusy=false;renderGal();
+});
+
 (async()=>{
   let d=null;
   if(id){try{const r=await fetch('/api/c/'+id);if(r.ok)d=await r.json()}catch{}}
   if(!d||!d.html){$('pre').hidden=true;$('msg').textContent='There is no CAPTCHA here. There may never have been.';return}
   $('frame').srcdoc=harden(String(d.html));$('out').hidden=false;
+  loadGalState();
 })();
 addEventListener('message',e=>{
   if(e.source!==$('frame').contentWindow)return;
