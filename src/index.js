@@ -136,6 +136,7 @@ const LEVELS = {
   'bulb': 'Click the broken bulb',
   'cloud': 'How does this cloud feel?',
   'bubble-wrap': 'Pop exactly 10 bubbles',
+  'jenga': 'Pull out 5 traffic lights before the tower falls',
   'golf': 'Get a hole-in-one',
 };
 

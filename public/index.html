@@ -653,6 +653,16 @@ const L=[
     state.raf=requestAnimationFrame(step)};
    state.raf=requestAnimationFrame(step)})},
  c(){if(state.n===10)return true;this.r();return 'That was not ten. The bubbles have been replaced.'}},
+{ id:'jenga',s:'Jenga race',t:'Pull out 5 traffic lights',e:'You are taking turns with a robot. Whoever knocks it over loses.',
+ r(){bd.innerHTML=`<div class="gwrap"><div class="spinner" aria-label="Loading"></div><iframe id="jf" src="/frames/jenga" title="Jenga tower"></iframe></div>`;
+  msg.textContent='Drag a block by one end to pull it out. Tap an outline on top to place it.';msg.className='msg info';
+  const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.jenga)return;
+   if(e.data.ready){const f=$('jf');if(f)f.classList.add('on');return}
+   if(e.data.done){vb.disabled=true;state.won=1;say(e.data.say||'Verified.','ok');setTimeout(next,2600);return}
+   if(e.data.say!=null){msg.textContent=e.data.say;msg.className='msg '+(e.data.c||'bad')}};
+  addEventListener('message',on);const shown=setTimeout(()=>{const f=$('jf');if(f)f.classList.add('on')},10000);state.cleanup=()=>{removeEventListener('message',on);clearTimeout(shown)};
+  state.cmd=id=>{const f=$('jf');if(f&&f.contentWindow)f.contentWindow.postMessage({jengaCmd:id},location.origin)}},
+ c(){state.cmd('verify');return null}},
 { id:'golf',s:'Final check',t:'Get a hole-in-one',e:'Humans can putt. Robots cannot. Probably.',
  r(){bd.innerHTML=`<div class="gwrap"><div class="spinner" aria-label="Loading"></div><iframe id="gf" src="/frames/golf" title="Mini golf course"></iframe></div>`;
   msg.textContent='Drag back from the ball to aim. Let go to putt.';msg.className='msg info';
