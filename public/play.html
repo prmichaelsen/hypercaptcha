@@ -135,12 +135,44 @@ input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 {
 const $=id=>document.getElementById(id);
 const CSP=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.170.0/; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
+// Thumbnail capture: the sandboxed frame has no same-origin access, so a small
+// script injected after the CSP answers {cyo:'capture'} with the game's canvas.
+const CAP='<script>('+(function(){
+  addEventListener('message',function(e){
+    if(!e.data||e.data.cyo!=='capture')return;
+    var tries=0;
+    (function go(){
+      requestAnimationFrame(function(){
+        var best=null;
+        document.querySelectorAll('canvas').forEach(function(c){if(c.width&&c.height&&(!best||c.width*c.height>best.width*best.height))best=c;});
+        var out=null;
+        if(best){
+          try{
+            var S=400,k=document.createElement('canvas');k.width=S;k.height=S;
+            var x=k.getContext('2d');
+            var side=Math.min(best.width,best.height),sx=(best.width-side)/2,sy=(best.height-side)/2;
+            x.drawImage(best,sx,sy,side,side,0,0,S,S);
+            var seen={};
+            var t=document.createElement('canvas');t.width=24;t.height=24;var y=t.getContext('2d');y.drawImage(k,0,0,24,24);
+            var d=y.getImageData(0,0,24,24).data;
+            for(var i=0;i<d.length;i+=4)seen[(d[i]>>4)+','+(d[i+1]>>4)+','+(d[i+2]>>4)]=1;
+            var n=Object.keys(seen).length;
+            if(n>=5)out={cyo:'thumb',data:k.toDataURL('image/jpeg',0.85),distinct:n};
+          }catch(err){}
+        }
+        if(out){parent.postMessage(out,'*');return;}
+        if(++tries<30)setTimeout(go,400);else parent.postMessage({cyo:'thumb',data:null},'*');
+      });
+    })();
+  });
+}).toString()+')()</'+'script>';
 function harden(src){
-  if(/<head[\s>]/i.test(src))return src.replace(/<head(\s[^>]*)?>/i,m=>m+CSP);
-  if(/<html[\s>]/i.test(src))return src.replace(/<html(\s[^>]*)?>/i,m=>m+'<head>'+CSP+'</head>');
-  return '<!DOCTYPE html><html><head>'+CSP+'</head><body>'+src+'</body></html>';
+  const head=CSP+CAP;
+  if(/<head[\s>]/i.test(src))return src.replace(/<head(\s[^>]*)?>/i,m=>m+head);
+  if(/<html[\s>]/i.test(src))return src.replace(/<html(\s[^>]*)?>/i,m=>m+'<head>'+head+'</head>');
+  return '<!DOCTYPE html><html><head>'+head+'</head><body>'+src+'</body></html>';
 }
-let solved=false;
+let solved=false,thumbSent=false;
 const id=(location.pathname.match(/^\/c\/([0-9a-f]{20})\/?$/)||[])[1];
 
 // Gallery state management.
@@ -233,11 +265,28 @@ $('galReport').addEventListener('click',async()=>{
   if(id){try{const r=await fetch('/api/c/'+id);if(r.ok)d=await r.json()}catch{}}
   if(!d||!d.html){$('pre').hidden=true;$('msg').textContent='There is no CAPTCHA here. There may never have been.';return}
   $('frame').srcdoc=harden(String(d.html));$('out').hidden=false;
-  loadGalState();
+  loadGalState().then(maybeCapture);
 })();
+// If this CAPTCHA is in the gallery and has no thumbnail yet (the server's headless
+// browser cannot draw WebGL), ask the frame for its canvas and upload it once.
+async function maybeCapture(){
+  if(galState!=='listed'||!id)return;
+  try{const h=await fetch('/api/gallery/thumb/'+id,{method:'HEAD'});if(h.ok)return}catch{return}
+  const fr=$('frame');
+  const ask=()=>{try{fr.contentWindow.postMessage({cyo:'capture'},'*')}catch{}};
+  setTimeout(ask,1500);
+}
+async function uploadThumb(d){
+  if(!d.data||thumbSent)return;thumbSent=true;
+  try{
+    const blob=await (await fetch(d.data)).blob();
+    await fetch('/api/gallery/thumb/'+id,{method:'PUT',headers:{'content-type':'image/jpeg'},body:blob});
+  }catch{}
+}
 addEventListener('message',e=>{
   if(e.source!==$('frame').contentWindow)return;
   const d=e.data;
+  if(d&&typeof d==='object'&&d.cyo==='thumb'){uploadThumb(d);return}
   if(!d||typeof d!=='object'||d.cyo!=='solved'||solved)return;
   solved=true;$('done').textContent='Verified. You are human. Probably.';
 });

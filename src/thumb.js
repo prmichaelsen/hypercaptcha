@@ -48,6 +48,9 @@ export async function renderGameShot(env, jobId) {
       probe = await frame.evaluate(FRAME_PROBE).catch(e => ({ err: String(e), canvases: 0, distinct: 0, elems: 0, text: 0 }));
       // 3D/canvas games: need real colour variety. DOM games: need content.
       if (probe.canvases > 0 ? probe.distinct >= 5 : (probe.elems > 3 && probe.text > 0)) { stats.ready = true; break; }
+      // No WebGL in this headless browser: a canvas still flat after a few polls will
+      // not draw, so stop spending browser minutes (visitors' browsers fill it in).
+      if (probe.canvases > 0 && probe.gl === null && stats.polls >= 4) { stats.noGl = true; break; }
       await new Promise(r => setTimeout(r, 500));
     }
     stats.probe = probe;

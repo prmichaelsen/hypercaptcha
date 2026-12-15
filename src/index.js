@@ -349,7 +349,26 @@ async function galleryApi(request, env, path, ctx) {
 
   // GET /api/gallery/thumb/<id> — serve stored screenshot from R2
   const thumbM = path.match(/^\/api\/gallery\/thumb\/([0-9a-f]{20})$/);
-  if (thumbM && m === 'GET') {
+  // PUT /api/gallery/thumb/<id> — a thumbnail drawn by a visitor's own browser, for
+  // games the server's headless browser cannot render (WebGL). Only for a listed,
+  // unhidden entry, JPEG only, <=300 KB. First upload wins; the admin token replaces.
+  if (thumbM && m === 'PUT') {
+    const id = thumbM[1];
+    if (!env.GALLERY_THUMBS) return json({ error: 'No storage' }, 500);
+    const tok = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    const admin = !!env.GALLERY_ADMIN_TOKEN && tok === env.GALLERY_ADMIN_TOKEN;
+    const entry = await gallery(env).entryFor(id);
+    if (!entry || entry.moderationVerdict === 'rejected' || entry.hidden) return json({ error: 'Not found' }, 404);
+    if (!admin && await env.GALLERY_THUMBS.head(THUMB_KEY(id)).catch(() => null)) return json({ ok: true, kept: true });
+    const buf = await request.arrayBuffer();
+    const b = new Uint8Array(buf);
+    if (b.length < 3000 || b.length > 300000 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return json({ error: 'Bad image' }, 400);
+    await env.GALLERY_THUMBS.put(THUMB_KEY(id), buf, {
+      httpMetadata: { contentType: 'image/jpeg', cacheControl: 'public, max-age=3600' },
+    });
+    return json({ ok: true, bytes: b.length });
+  }
+  if (thumbM && (m === 'GET' || m === 'HEAD')) {
     if (!env.GALLERY_THUMBS) return new Response(null, { status: 404 });
     const obj = await env.GALLERY_THUMBS.get(THUMB_KEY(thumbM[1]));
     if (!obj) return new Response(null, { status: 404 });
