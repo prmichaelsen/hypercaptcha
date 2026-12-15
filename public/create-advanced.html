@@ -176,7 +176,7 @@ input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 const $=id=>document.getElementById(id);
 const CSP=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.170.0/; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
 const OUT='Create-your-own is out of budget until tomorrow (UTC).';
-const STEP={plan:'Planning.',build:'Building the first version.',review:'Reviewing it.',fix:'Fixing what the review found.',feedback:'Applying your change.',polish:'Polishing.'};
+const STEP={plan:'Planning.',build:'Building the first version.',review:'Reviewing it.',fix:'Fixing what the review found.',feedback:'Applying your change.',feedbackcheck:'Checking your change stuck.',polish:'Polishing.'};
 const COPY_ICON=$('copyIcon').innerHTML,CHECK_ICON='<path d="M20 6 9 17l-5-5"/>';
 let jobId=null,st=null,poll=0,shown=0,html='',spec=[],tune={},solved=false,busy=false,cache={};
 
