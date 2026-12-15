@@ -88,6 +88,9 @@ textarea{font:16px Inter,sans-serif;width:100%;padding:12px;border:1px solid var
 .log li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
 .log li:last-child{border-bottom:0}
 .log time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none;font-size:13px;padding-top:2px}
+.ask{margin:0 0 12px}
+.ask p{margin:0 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:15px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}
+.ask small{display:block;color:var(--muted);font-size:13px;margin:0 0 2px}
 .now{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px;padding-top:10px}
 .spin.sm{width:18px;height:18px;border-width:3px;flex:none}
 .vers{display:flex;justify-content:center;margin:0 auto 10px;max-width:400px;flex-wrap:wrap}
@@ -128,6 +131,7 @@ input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <section class="card" id="jobCard" hidden>
     <div class="hd"><small id="jobSmall">Building</small><strong id="jobTitle">Your CAPTCHA</strong></div>
     <div class="bd">
+      <div class="ask" id="ask"></div>
       <ol class="log" id="log" aria-live="polite"></ol>
       <div class="now" id="now"><span class="spin sm" aria-hidden="true"></span><span id="nowText"></span></div>
     </div>
@@ -149,7 +153,7 @@ input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
     </div>
     <div class="msg" id="tmsg" role="status"></div>
     <div class="ft">
-      <button class="vb gb" id="send">SEND FEEDBACK</button>
+      <button class="vb gb" id="send">REQUEST CHANGE</button>
       <span class="sp"></span>
       <button class="vb" id="polish">POLISH AND FINISH</button>
     </div>
@@ -172,7 +176,7 @@ input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 const $=id=>document.getElementById(id);
 const CSP=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.170.0/; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
 const OUT='Create-your-own is out of budget until tomorrow (UTC).';
-const STEP={plan:'Planning.',build:'Building the first version.',review:'Reviewing it.',fix:'Fixing what the review found.',feedback:'Applying your feedback.',polish:'Polishing.'};
+const STEP={plan:'Planning.',build:'Building the first version.',review:'Reviewing it.',fix:'Fixing what the review found.',feedback:'Applying your change.',polish:'Polishing.'};
 const COPY_ICON=$('copyIcon').innerHTML,CHECK_ICON='<path d="M20 6 9 17l-5-5"/>';
 let jobId=null,st=null,poll=0,shown=0,html='',spec=[],tune={},solved=false,busy=false,cache={};
 
@@ -254,6 +258,15 @@ function versionTiles(){
   }
 }
 
+function renderAsk(){
+  const box=$('ask'),items=[];
+  if(st.prompt)items.push(['Your request',st.prompt]);
+  (st.changes||[]).forEach((c,i)=>items.push(['Change '+(i+1),c.text]));
+  box.hidden=!items.length;
+  const key=JSON.stringify(items);if(box.dataset.k===key)return;box.dataset.k=key;
+  box.textContent='';
+  for(const[l,t]of items){const s=document.createElement('small'),p=document.createElement('p');s.textContent=l;p.textContent=t;box.append(s,p)}
+}
 const hhmm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 function renderLog(){
   const ol=$('log');
@@ -279,7 +292,7 @@ async function refresh(){
   $('jobSmall').textContent={building:'Building',polishing:'Polishing',tuning:'Ready to tune',done:'Finished',failed:'Failed',paused:'Paused'}[st.status]||'Building';
   $('now').hidden=!working;$('nowText').textContent=STEP[st.step]||'Working.';
   say($('jmsg'),st.status==='paused'?OUT:'');
-  renderLog();
+  renderAsk();renderLog();
   const vs=(st.versions||[]).filter(v=>v.n!==st.final);
   if(st.status==='done'){
     $('preview').hidden=false;$('tuneCard').hidden=true;$('shareCard').hidden=false;

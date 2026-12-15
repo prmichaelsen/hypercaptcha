@@ -372,7 +372,8 @@ export class CreateJob extends DurableObject {
     if (!meta.feedback) return { error: 'empty' };
     meta.status = 'building'; meta.step = 'feedback'; meta.attempts = 0;
     meta.roundCap = meta.round + FEEDBACK_ROUNDS;
-    await this.say(meta, `Feedback: "${meta.feedback.slice(0, 120)}"`);
+    meta.changes = [...(meta.changes || []), { t: Date.now(), text: meta.feedback }];
+    await this.say(meta, `Change requested: "${meta.feedback.slice(0, 120)}"`);
     await this.ctx.storage.setAlarm(Date.now());
     return { ok: true };
   }
@@ -487,7 +488,7 @@ export class CreateJob extends DurableObject {
       const html = extractHtml(r.text);
       if (r.error || !html) return fail(r, r.error || `no html (stop ${r.stop})`);
       meta.round += 1;
-      const n = await this.saveVersion(meta, html, step === 'build' ? 'First build' : step === 'fix' ? `Fix ${meta.round - 1}` : 'Feedback');
+      const n = await this.saveVersion(meta, html, step === 'build' ? 'First build' : step === 'fix' ? `Fix ${meta.round - 1}` : 'Change');
       if (step === 'feedback') meta.feedback = null;
       meta.step = 'review';
       return { usage: r.usage, line: `Version ${n} built.` };
