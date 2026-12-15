@@ -279,13 +279,14 @@ async function captureGalleryThumb(env, jobId) {
     const page = await browser.newPage();
     await page.setViewport({ width: 600, height: 500 });
     // Navigate to the shared play page on the live domain.
-    // networkidle2 waits for the game iframe to settle.
+    // Use 'load' (DOMContentLoaded + all resources started); networkidle2
+    // is unreliable for CAPTCHA games that keep the network busy.
     await page.goto(`https://captchapocalypse.com/c/${jobId}`, {
-      waitUntil: 'networkidle2',
-      timeout: 25000,
+      waitUntil: 'load',
+      timeout: 20000,
     });
     // Extra wait for three.js / WebGL canvas initialization.
-    await new Promise(r => setTimeout(r, 1500));
+    await new Promise(r => setTimeout(r, 2000));
     const screenshot = await page.screenshot({ type: 'png' });
     await env.GALLERY_THUMBS.put(key, screenshot, {
       httpMetadata: {
@@ -345,6 +346,33 @@ async function moderateForGallery(env, title, prompt) {
 
 async function galleryApi(request, env, path, ctx) {
   const m = request.method;
+
+  // GET /api/gallery/thumb-debug/<id> — capture synchronously (admin, debugging only)
+  const debugM = path.match(/^\/api\/gallery\/thumb-debug\/([0-9a-f]{20})$/);
+  if (debugM && m === 'GET') {
+    const tok = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!env.GALLERY_ADMIN_TOKEN || tok !== env.GALLERY_ADMIN_TOKEN) return json({ error: 'Unauthorized' }, 401);
+    if (!env.BROWSER) return json({ error: 'No BROWSER binding' }, 500);
+    let browser;
+    try {
+      browser = await puppeteer.launch(env.BROWSER);
+      const page = await browser.newPage();
+      await page.setViewport({ width: 600, height: 500 });
+      await page.goto(`https://captchapocalypse.com/c/${debugM[1]}`, {
+        waitUntil: 'load', timeout: 20000,
+      });
+      await new Promise(r => setTimeout(r, 2000));
+      const title = await page.title();
+      const screenshot = await page.screenshot({ type: 'png' });
+      await browser.close().catch(() => null);
+      return new Response(screenshot, {
+        headers: { 'content-type': 'image/png', 'x-page-title': title },
+      });
+    } catch (e) {
+      if (browser) await browser.close().catch(() => null);
+      return json({ error: String(e) }, 500);
+    }
+  }
 
   // GET /api/gallery/thumb/<id> — serve stored screenshot from R2
   const thumbM = path.match(/^\/api\/gallery\/thumb\/([0-9a-f]{20})$/);
