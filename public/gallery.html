@@ -54,15 +54,15 @@ main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
   </a>
 </header>
 <main>
+<div style="padding:0 0 20px;display:flex;gap:12px;flex-wrap:wrap">
+  <a href="/create" style="display:inline-flex;align-items:center;gap:6px;background:#1a73e8;color:#fff;border-radius:3px;font:700 15px Inter,sans-serif;padding:0 20px;min-height:44px;text-decoration:none">MAKE YOUR OWN</a>
+  <a href="/levels" style="display:inline-flex;align-items:center;gap:6px;background:none;color:var(--cink);border:1px solid var(--line);border-radius:3px;font:700 15px Inter,sans-serif;padding:0 20px;min-height:44px;text-decoration:none">ALL CAPTCHAS</a>
+</div>
   <div class="spinner" id="spinner"><div class="spin" role="status" aria-label="Loading"></div></div>
   <div class="grid" id="grid"></div>
   <p class="empty" id="empty" hidden>No CAPTCHAs in the gallery yet. <a href="/create">Make one.</a></p>
   <button class="more" id="more" hidden>LOAD MORE</button>
 </main>
-<div style="max-width:900px;margin:0 auto;padding:0 16px 48px;display:flex;gap:12px;flex-wrap:wrap">
-  <a href="/create" style="display:inline-flex;align-items:center;gap:6px;background:#1a73e8;color:#fff;border-radius:3px;font:700 15px Inter,sans-serif;padding:0 20px;min-height:44px;text-decoration:none">MAKE YOUR OWN</a>
-  <a href="/levels" style="display:inline-flex;align-items:center;gap:6px;background:none;color:var(--cink);border:1px solid var(--line);border-radius:3px;font:700 15px Inter,sans-serif;padding:0 20px;min-height:44px;text-decoration:none">ALL CAPTCHAS</a>
-</div>
 <script>
 {
 const $=id=>document.getElementById(id);
