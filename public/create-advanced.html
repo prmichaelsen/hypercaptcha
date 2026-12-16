@@ -93,11 +93,17 @@ textarea{font:16px Inter,sans-serif;width:100%;padding:12px;border:1px solid var
 .ask small{display:block;color:var(--muted);font-size:13px;margin:0 0 2px}
 .now{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px;padding-top:10px}
 .spin.sm{width:18px;height:18px;border-width:3px;flex:none}
-.vers{display:flex;justify-content:center;margin:0 auto 10px;max-width:400px;flex-wrap:wrap}
-.vers button{min-width:44px;min-height:40px;border:1px solid var(--line);margin-left:-1px;background:var(--card);color:var(--cink);font:600 14px Inter,sans-serif;cursor:pointer;padding:0 10px}
+.vers{display:flex;align-items:center;justify-content:center;margin:0 auto 10px;max-width:400px}
+.vers[hidden]{display:none}
+.vers .vs{position:relative;display:flex;flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.vers .vs::-webkit-scrollbar{display:none}
+.vers .vs.fl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);mask-image:linear-gradient(90deg,transparent,#000 28px)}
+.vers .vs.fr{-webkit-mask-image:linear-gradient(270deg,transparent,#000 28px);mask-image:linear-gradient(270deg,transparent,#000 28px)}
+.vers .vs.fl.fr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+.vers button{flex:0 0 auto;min-width:44px;min-height:44px;border:1px solid var(--line);margin-left:-1px;background:var(--card);color:var(--cink);font:600 14px Inter,sans-serif;cursor:pointer;padding:0 10px}
 .vers button:first-child{margin-left:0}
 .vers button[aria-pressed=true]{background:var(--head);color:#fff;border-color:var(--head);position:relative}
-.vers .lbl{align-self:center;font-size:13px;color:var(--muted);margin-right:10px}
+.vers .lbl{flex:0 0 auto;font-size:13px;color:var(--muted);margin-right:10px}
 .sl{margin:0 0 14px}
 .sl .top{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:4px}
 .sl output{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:400}
@@ -242,20 +248,40 @@ async function show(n){
   if(n==='final')tune={};
   render(html);
   for(const b of $('vers').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.n===String(n)));
+  verFollow();
   if(st&&st.status==='tuning')buildSliders();
 }
 
+// Version picker: one row; when tiles overflow it scrolls sideways, the selected
+// tile is kept in view, and a soft fade marks the edge that hides tiles.
+function verFade(){
+  const vs=document.querySelector('#vers .vs');if(!vs)return;
+  vs.classList.toggle('fl',vs.scrollLeft>1);
+  vs.classList.toggle('fr',vs.scrollLeft+vs.clientWidth<vs.scrollWidth-1);
+}
+function verFollow(){
+  const vs=document.querySelector('#vers .vs');if(!vs)return;
+  const b=vs.querySelector('button[aria-pressed=true]');
+  if(b){const l=b.offsetLeft,r=l+b.offsetWidth,pad=36;
+    if(l-pad<vs.scrollLeft)vs.scrollLeft=Math.max(0,l-pad);
+    else if(r+pad>vs.scrollLeft+vs.clientWidth)vs.scrollLeft=r+pad-vs.clientWidth;}
+  verFade();
+}
+addEventListener('resize',verFollow);
 function versionTiles(){
   const box=$('vers'),vs=(st.versions||[]).filter(v=>v.n!==st.final);
   if(st.status==='done'||vs.length<2){box.hidden=true;return}
   box.hidden=false;
   if(box.querySelectorAll('button').length===vs.length)return;
   box.textContent='';
-  const l=document.createElement('span');l.className='lbl';l.textContent='Version';box.append(l);
+  const l=document.createElement('span');l.className='lbl';l.textContent='Version';
+  const row=document.createElement('div');row.className='vs';row.addEventListener('scroll',verFade,{passive:true});
+  box.append(l,row);
   for(const v of vs){
     const b=document.createElement('button');b.type='button';b.dataset.n=v.n;b.textContent=v.n;b.title=v.label;
-    b.setAttribute('aria-pressed',String(v.n===shown));b.addEventListener('click',()=>show(v.n));box.append(b);
+    b.setAttribute('aria-pressed',String(v.n===shown));b.addEventListener('click',()=>show(v.n));row.append(b);
   }
+  verFollow();
 }
 
 function renderAsk(){
