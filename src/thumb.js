@@ -11,6 +11,11 @@ const THUMB_MIN_BYTES = 6000; // a flat colour fills a 400x400 jpeg with far few
 // canvas can be copied before the browser clears its drawing buffer.
 const FRAME_PROBE = () => new Promise(res => requestAnimationFrame(() => {
   const out = { canvases: 0, distinct: 0, elems: document.body ? document.body.querySelectorAll('*').length : 0, text: document.body ? document.body.innerText.trim().length : 0, gl: null };
+  // A game that gave up draws a message instead of a scene. Generated games word it
+  // differently, so match the common shapes; usesGl marks a page that needs WebGL.
+  const body = document.body ? document.body.innerText : '';
+  out.fallback = /cannot render|can.?t render|could ?n.?t (start|load|render)|does ?n.?t support|not supported|no webgl|webgl (is )?(not|unavailable)|3d engine|failed to (load|start|initiali[sz]e)|did ?n.?t load/i.test(body);
+  out.usesGl = /WebGLRenderer|getContext\(\s*['"](experimental-)?webgl|three(\.module)?(\.min)?\.js|cannon-es|\bTHREE\./.test(document.documentElement.outerHTML);
   try {
     const g = document.createElement('canvas').getContext('webgl');
     if (g) { const x = g.getExtension('WEBGL_debug_renderer_info'); out.gl = x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : 'webgl'; }
@@ -46,6 +51,9 @@ export async function renderGameShot(env, jobId) {
     while (Date.now() < deadline) {
       stats.polls++;
       probe = await frame.evaluate(FRAME_PROBE).catch(e => ({ err: String(e), canvases: 0, distinct: 0, elems: 0, text: 0 }));
+      // The game is showing its "cannot render" screen, or it needs WebGL this browser
+      // lacks: nothing here is the game. Never ready, so never stored.
+      if (probe.fallback || (probe.gl === null && probe.usesGl)) { stats.noGl = true; stats.fallback = !!probe.fallback; break; }
       // 3D/canvas games: need real colour variety. DOM games: need content.
       if (probe.canvases > 0 ? probe.distinct >= 5 : (probe.elems > 3 && probe.text > 0)) { stats.ready = true; break; }
       // No WebGL in this headless browser: a canvas still flat after a few polls will
@@ -54,6 +62,7 @@ export async function renderGameShot(env, jobId) {
       await new Promise(r => setTimeout(r, 500));
     }
     stats.probe = probe;
+    if (stats.noGl) { stats.blank = true; return { image: null, stats }; }
     // Settle: let the first animation frames and any intro finish.
     await new Promise(r => setTimeout(r, 800));
     const box = await handle.boundingBox();

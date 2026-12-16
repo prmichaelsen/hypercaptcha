@@ -169,11 +169,11 @@ const gal=GalleryCard.mount($('galMount'));
   $('frame').srcdoc=harden(String(d.html));$('out').hidden=false;
   if(id)gal.show(id).then(maybeCapture);
 })();
-// If this CAPTCHA is in the gallery and has no thumbnail yet (the server's headless
+// If this CAPTCHA is in the gallery and has no visitor-drawn thumbnail yet (the server's headless
 // browser cannot draw WebGL), ask the frame for its canvas and upload it once.
 async function maybeCapture(){
   if(gal.state()!=='listed'||!id)return;
-  try{const h=await fetch('/api/gallery/thumb/'+id,{method:'HEAD'});if(h.ok)return}catch{return}
+  try{const h=await fetch('/api/gallery/thumb/'+id,{method:'HEAD'});if(h.ok&&h.headers.get('x-thumb-source')==='visitor')return}catch{return}
   const fr=$('frame');
   const ask=()=>{try{fr.contentWindow.postMessage({cyo:'capture'},'*')}catch{}};
   setTimeout(ask,1500);
