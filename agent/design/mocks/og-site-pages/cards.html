@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>og site cards source</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:840px;height:1200px;overflow:hidden;font-family:Inter,'DejaVu Sans',sans-serif;background:#fff}
+.card{width:840px;height:1200px;display:flex;flex-direction:column;border:2px solid #d9dce5;background:#fff}
+.hd{background:#1a73e8;color:#fff;padding:42px 42px 40px;flex-shrink:0}
+.hd .s{font-size:28px;opacity:.9}
+.hd .g{font-size:42px;font-weight:700;line-height:1.2;margin-top:6px}
+.body{flex:1;min-height:0;position:relative;background:#fff}
+.ft{height:112px;flex-shrink:0;background:#f3f4f6;border-top:2px solid #d9dce5;display:flex;align-items:center;justify-content:center;font:700 38px 'DejaVu Sans',Inter,sans-serif;color:#6b7080}
+.panel{position:absolute;inset:28px;background:#eef1f6;border-radius:8px;overflow:hidden}
+.grid{display:grid;gap:12px;padding:20px;height:100%}
+.grid>*{min-height:0;min-width:0}
+.grid img,.cell{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block;background:#fff}
+/* option 2 home: checkbox */
+.chk{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:640px;background:#fff;border:2px solid #d9dce5;border-radius:6px;padding:38px 44px;display:flex;align-items:center;gap:32px;box-shadow:0 6px 24px rgba(0,0,0,.1)}
+.chk .box{width:68px;height:68px;border:4px solid #9aa0b4;border-radius:6px;flex-shrink:0}
+.chk .t{font-size:40px;font-weight:600;color:#1d1f27}
+.vbtn{position:absolute;left:50%;top:68%;transform:translateX(-50%);background:#1a73e8;color:#fff;font:700 38px Inter,sans-serif;border-radius:4px;padding:26px 96px;letter-spacing:.04em}
+/* option 2 gallery tiles */
+.gt{background:#fff;border-radius:6px;overflow:hidden;display:flex;flex-direction:column;border:2px solid #d9dce5}
+.gt img{flex:1;min-height:0;width:100%;object-fit:cover}
+.gt .cap{height:64px;flex-shrink:0;display:flex;align-items:center;padding:0 22px;font:600 26px Inter,sans-serif;color:#1d1f27}
+/* option 3 fan */
+.deep{background:linear-gradient(160deg,#2440c8,#1a2f99);position:absolute;inset:0;overflow:hidden}
+.tile{position:absolute;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 14px 38px rgba(0,0,0,.4);display:flex;flex-direction:column;border:2px solid #d9dce5}
+.tile .th{background:#1a73e8;color:#fff;padding:14px 18px;flex-shrink:0}
+.tile .th b{display:block;font:600 26px/1.25 Inter,sans-serif}
+.tile .th i{display:block;font:400 19px/1.35 Inter,sans-serif;font-style:normal;color:rgba(255,255,255,.88)}
+.tile.c .th i{display:none}
+.tile img{width:100%;flex:1;min-height:0;object-fit:cover;display:block}
+</style></head><body><div id="root"></div>
+<script>
+const q=new URLSearchParams(location.search),opt=q.get('opt'),page=q.get('page');
+const A=s=>`assets/${s}.png`;
+const COPY={
+  home:{s:"Prove you're human",g:'Verify you are human to continue.'},
+  levels:{s:'All captchas',g:'Every CAPTCHA level, playable on its own.'},
+  gallery:{s:'Player gallery',g:'CAPTCHAs made by players. Play them here.'}};
+const T={ // slug -> [title, goal]
+  'traffic-lights':['Traffic lights','Select all images with traffic lights'],
+  jenga:['Jenga race','Pull out 5 traffic lights before the tower falls'],
+  'bubble-wrap':['Bubble wrap','Pop exactly 10 bubbles'],
+  bowling:['Robot pins','Knock down only the robot pins'],
+  golf:['Hole-in-one','Get a hole-in-one'],
+  bees:['Bees','How many bees are in the image?'],
+  spoon:['Balance the egg','Balance the egg'],
+  upright:['Upright animal','Rotate the animal until it is upright'],
+  loaves:['Loaves','Select all images of loaves'],
+  merge:['Merge into traffic','Merge your cursor into traffic'],
+  'whack-a-mole':['Whack 5 moles','Tap each mole when it pops up'],
+  verify:['The real VERIFY','Click the real VERIFY button']};
+const PL=[['squirrel','Acorn Hog Squirrel'],['darts','Darts HORSE Showdown'],['accountant','Launch The Accountant']];
+const tile=(slug,st,rot,c)=>{const[t,g]=T[slug];return`<div class="tile ${c||''}" style="${st};transform:rotate(${rot}deg)"><div class="th"><b>${t}</b><i>${g}</i></div><img src="${A(slug)}"></div>`};
+const ptile=(id,st,rot)=>{const p=PL.find(x=>x[0]==id);return`<div class="tile" style="${st};transform:rotate(${rot}deg)"><div class="th"><b>${p[1]}</b></div><img src="assets/${id}.jpg"></div>`};
+const imgs=l=>l.map(s=>`<img src="${A(s)}">`).join('');
+let body='';
+if(opt==1){ // one shared card: 3x3 collage
+  body=`<div class="panel"><div class="grid" style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,minmax(0,1fr))">${imgs(['bees','jenga','bubble-wrap','golf','traffic-lights','spoon','upright','bowling','loaves'])}</div></div>`;
+}else if(opt==2){
+  if(page=='home') body=`<div class="panel"><div class="chk"><div class="box"></div><div class="t">I'm not a robot</div></div><div class="vbtn">VERIFY</div></div>`;
+  if(page=='levels') body=`<div class="panel"><div class="grid" style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(0,1fr))">${imgs(['bees','bowling','bubble-wrap','golf','jenga','loaves','merge','spoon','traffic-lights','upright','whack-a-mole','verify'])}</div></div>`;
+  if(page=='gallery') body=`<div class="panel"><div class="grid" style="grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)"><div class="gt" style="grid-column:1/3"><img src="assets/squirrel.jpg" style="object-position:center 60%"><div class="cap">Acorn Hog Squirrel</div></div><div class="gt"><img src="assets/darts.jpg"><div class="cap">Darts HORSE Showdown</div></div><div class="gt"><img src="assets/accountant.jpg"><div class="cap">Launch The Accountant</div></div></div></div>`;
+}else if(opt==3){
+  const W='width:340px;height:430px';
+  if(page=='home') body=`<div class="deep">${tile('bubble-wrap',W+';left:40px;top:150px',-9)}${tile('traffic-lights',W+';left:455px;top:150px',9)}${tile('jenga',W.replace('340','380').replace('430','480')+';left:230px;top:200px',0)}</div>`;
+  if(page=='levels') body=`<div class="deep">${tile('bees','width:290px;height:380px;left:20px;top:300px',-14,'c')}${tile('golf','width:290px;height:380px;left:150px;top:210px',-7,'c')}${tile('bowling','width:290px;height:380px;left:275px;top:150px',0,'c')}${tile('spoon','width:290px;height:380px;left:400px;top:210px',7,'c')}${tile('upright','width:290px;height:380px;left:530px;top:300px',14,'c')}</div>`;
+  if(page=='gallery') body=`<div class="deep">${ptile('accountant','width:340px;height:420px;left:30px;top:170px',-9)}${ptile('darts','width:340px;height:420px;left:470px;top:170px',9)}${ptile('squirrel','width:380px;height:470px;left:230px;top:220px',0)}</div>`;
+}
+const c=(opt==1)?COPY.home:COPY[page];
+document.getElementById('root').innerHTML=`<div class="card"><div class="hd"><div class="s">${c.s}</div><div class="g">${c.g}</div></div><div class="body">${body}</div><div class="ft">${q.get('dom')||'hypercaptcha.com'}</div></div>`;
+</script></body></html>

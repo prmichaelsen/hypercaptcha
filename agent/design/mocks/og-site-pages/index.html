@@ -1,0 +1,70 @@
+<!-- @scry.entry
+id: internal.og-site-pages-mocks~a1ede7b5
+kind: internal
+status: draft
+weight: 0.5
+tags: ["topic:og-image", "og-image", "scope:hypercaptcha", "hypercaptcha", "captchapocalypse", "mock", "scope:mock", "link-preview", "social-card", "topic:site-pages"]
+summary: >
+  Mock of og:image cards for the three hypercaptcha pages that have none: home (/),
+  /levels and /gallery. Three numbered options in the shipped portrait card family
+  (840x1200, blue header, picture area, domain footer): 1 one shared collage card,
+  2 a card per page (checkbox / level grid / player grid), 3 fanned tiles on a deep
+  blue field. Shown on X large, X summary, Facebook, iMessage, Slack and Discord crops.
+  Mocks only, nothing shipped; awaiting the originator's pick.
+  Also: og image home levels gallery, link preview mock, hypercaptcha social card,
+  captchapocalypse share image, site page og, cards render via build_cards.py.
+rationale: >
+  The originator asked to see mocks for home, levels and gallery before any card is
+  built into the Worker; this keeps the options and the card source for the build.
+applies: building og cards for /, /levels, /gallery, adding an og image to a site page, rerunning the card render
+seeded_questions:
+  - "What are the og image options for the hypercaptcha home, levels and gallery pages?"
+  - "og site pages mock hypercaptcha"
+  - "How are the og site card PNGs rendered?"
+@scry.entry.end -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OG cards: home, levels, gallery</title>
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:light-dark(#f4f5f7,#15171c);color:light-dark(#1d1f27,#eceef5);font:16px/1.5 Inter,system-ui,sans-serif;padding:24px 16px 80px}
+h1{font-size:22px;margin:0 0 24px}
+h2{font-size:20px;margin:0 0 14px}
+.opt{margin-bottom:56px}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:light-dark(#6b7080,#9aa0b4);margin:0 0 6px}
+.row{display:flex;gap:14px;overflow-x:auto;padding:4px 0 12px}
+.cardcol{flex:0 0 230px}
+.cardcol img{width:100%;display:block;border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.2)}
+.plats{margin:14px 0 22px}
+.plat{flex:0 0 auto}
+.pf{overflow:hidden;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.2);background:#fff}
+.pf img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+hr{border:0;border-top:1px solid light-dark(#d9dce5,#353a4d);margin:0 0 40px}
+</style>
+</head>
+<body>
+<h1>og:image cards for home, levels, gallery</h1>
+<div id="out"></div>
+<script>
+const PAGES=[['home','/'],['levels','/levels'],['gallery','/gallery']];
+const PLATS=[
+  ['iMessage',300,429],['Slack',360,514],['Discord',400,571],
+  ['X large card',504,252],['X summary',150,150],['Facebook',500,262]];
+const opts=[
+  {n:1,name:'One shared card',img:p=>'cards/opt1-home.png',pages:PAGES},
+  {n:2,name:'A card per page',img:p=>`cards/opt2-${p}.png`,pages:PAGES},
+  {n:3,name:'Fanned tiles',img:p=>`cards/opt3-${p}.png`,pages:PAGES}];
+const frame=(src,w,h)=>`<div class="pf" style="width:${w}px;height:${h}px"><img src="${src}" alt=""></div>`;
+document.getElementById('out').innerHTML=opts.map(o=>`
+<div class="opt"><h2>${o.n}. ${o.name}</h2>
+  <div class="row">${(o.n==1?[PAGES[0]]:o.pages).map(([k,path])=>`<div class="cardcol"><div class="lbl">${o.n==1?'/, /levels, /gallery':path}</div><img src="${o.img(k)}" alt=""></div>`).join('')}</div>
+  ${(o.n==1?[PAGES[0]]:o.pages).map(([k,path])=>`<div class="plats"><div class="lbl">${o.n==1?'/, /levels, /gallery':path}</div>
+    <div class="row">${PLATS.map(([nm,w,h])=>`<div class="plat"><div class="lbl">${nm}</div>${frame(o.img(k),w,h)}</div>`).join('')}</div></div>`).join('')}
+</div><hr>`).join('');
+</script>
+</body>
+</html>
