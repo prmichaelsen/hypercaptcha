@@ -557,8 +557,10 @@ export default {
     const host = url.hostname.replace(/^www\./, '');
     const brand = BRANDS[host] || 'Captchapocalypse';
     const sharedGoal = shared?.status === 'done' ? (shared.title || shared.challenge) : '';
-    const title = goal ? 'Verify you are human' : sharedGoal ? `Verify you are human: ${sharedGoal.slice(0, 80)}` : `${brand}: prove you're human`;
-    const sharedDesc = 'Can you pass this CAPTCHA?';
+    // Every direct link to one CAPTCHA (level or player-made /c/<id>) previews as
+    // title "Verify you are human", description = that CAPTCHA's own title.
+    const title = goal || (page && page[1] === 'c') ? 'Verify you are human' : `${brand}: prove you're human`;
+    const sharedDesc = sharedGoal || 'Can you pass this CAPTCHA?';
     let rw = new HTMLRewriter()
       .on('title[data-brand-title]', { element(e) { e.setInnerContent(title); } })
       .on('meta[data-brand-og]', { element(e) { e.setAttribute('content', title); } })
@@ -571,7 +573,7 @@ export default {
     } else if (sharedGoal) {
       const tv = (await hasThumb(env, page[2])) ? 't' : 'p';
       rw = withOgImage(rw, `${url.origin}/og/c/${page[2]}.png?v=${OG_VER}${tv}`, `${sharedGoal.slice(0, 80)} - a ${brand} CAPTCHA`)
-        .on('meta[property="og:description"], meta[name="twitter:description"]', { element(e) { e.setAttribute('content', sharedDesc); } });
+        .on('meta[property="og:description"], meta[name="twitter:description"], meta[name="description"]', { element(e) { e.setAttribute('content', sharedDesc); } });
       res = new Response(res.body, res);
       res.headers.set('cache-control', 'no-cache');
     }

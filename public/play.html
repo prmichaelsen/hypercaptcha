@@ -10,8 +10,8 @@ summary: >
   from GET /api/c/<id> (the CreateJob Durable Object's final version),
   renders it in the same sandboxed srcdoc iframe with the injected CSP as
   /create, accepts {cyo:'solved'} only from that iframe, and links to
-  /create to make another. The Worker rewrites the page title and
-  og:title to the CAPTCHA's challenge for link previews. Also: share
+  /create to make another. The Worker rewrites the page title to
+  "Verify you are human" and the description to the CAPTCHA's title for link previews. Also: share
   link, shared captcha, play a created captcha, /c/, finished captcha,
   create your own, CYO, captchapocalypse, hypercaptcha
 status: active
@@ -43,6 +43,8 @@ seeded_questions:
 <meta property="og:type" content="website">
 <meta name="description" content="Can you pass this CAPTCHA?">
 <meta property="og:description" content="Can you pass this CAPTCHA?">
+<meta name="twitter:title" content="Captchapocalypse: prove you're human" data-brand-og>
+<meta name="twitter:description" content="Can you pass this CAPTCHA?">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
