@@ -111,6 +111,7 @@ textarea{font:16px Inter,sans-serif;width:100%;padding:12px;border:1px solid var
     <iframe class="frame" id="frame" title="Your CAPTCHA" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
     <div class="done" id="done" role="status"></div>
     <div class="row"><button class="vb gb" id="again">Build another</button></div>
+    <div id="galMount"></div>
   </section>
 
   <section class="card" id="changesCard" hidden>
@@ -127,6 +128,7 @@ textarea{font:16px Inter,sans-serif;width:100%;padding:12px;border:1px solid var
     </div>
   </section>
 </main>
+<script src="/gallery-card.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -136,7 +138,19 @@ const changesCard=$('changesCard'),changes=$('changes'),changesMsg=$('changesMsg
 const prompt=$('prompt'),count=$('count'),changesCount=$('changesCount');
 const LINES=['Consulting the robots.','Teaching the checkbox to lie.','Hiding a traffic light in every square.','Blurring the letters slightly more.','Asking a bus to stand very still.','Calibrating the regret.','Making the VERIFY button nervous.','Rehearsing the word "incorrect".','Checking that it is at least a little unfair.','Almost done. Probably.'];
 const CSP=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.170.0/; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
-let timer=0,busy=false,solved=false,currentHtml='';
+let timer=0,busy=false,solved=false,currentHtml='',lastPrompt='',savedId=null;
+// The quick builder keeps nothing on the server. The gallery needs a finished job, so the
+// current CAPTCHA is saved the first time it is added; any new version starts unsaved.
+const gal=GalleryCard.mount($('galMount'),{ensureId:async()=>{
+  if(savedId)return savedId;
+  try{
+    const r=await fetch('/api/create-fast/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:lastPrompt,html:currentHtml})});
+    const d=await r.json().catch(()=>null);
+    if(!r.ok||!d||!d.id)return null;
+    if(d.creatorToken)try{localStorage.setItem('cyo_ct_'+d.id,d.creatorToken)}catch{}
+    return savedId=d.id;
+  }catch{return null}
+}});
 
 const say=(el,t,c='bad')=>{el.textContent=t;el.className='msg '+c};
 prompt.addEventListener('input',()=>{count.textContent=`${prompt.value.length} / 500`});
@@ -159,7 +173,7 @@ function loading(on){
 }
 
 function showWidget(html){
-  currentHtml=html;
+  currentHtml=html;savedId=null;gal.showUnsaved();
   solved=false;done.textContent='';
   frame.srcdoc=harden(html);
   out.hidden=false;
@@ -182,7 +196,7 @@ async function go(){
   if(busy)return;
   const text=prompt.value.trim();
   if(!text){say(msg,'Describe a CAPTCHA first. We cannot build nothing. We tried.');prompt.focus();return}
-  say(msg,'');out.hidden=true;changesCard.hidden=true;done.textContent='';solved=false;
+  say(msg,'');out.hidden=true;changesCard.hidden=true;done.textContent='';solved=false;gal.hide();savedId=null;
   frame.removeAttribute('srcdoc');
   loading(true);
   const{data,status}=await callCreate(text,null);
@@ -192,7 +206,7 @@ async function go(){
     say(msg,status===-1?'No connection. The robots cannot hear you.':((data&&data.error)||'The robots are not answering. Try again in a minute.'));
     return;
   }
-  build.textContent='REBUILD';
+  build.textContent='REBUILD';lastPrompt=text;
   say(msg,'Solve it to prove you are human.','info');
   showWidget(String(data.html));
 }
@@ -226,7 +240,7 @@ prompt.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)
 apply.addEventListener('click',applyChanges);
 changes.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))applyChanges()});
 $('again').addEventListener('click',()=>{
-  out.hidden=true;changesCard.hidden=true;frame.removeAttribute('srcdoc');
+  out.hidden=true;changesCard.hidden=true;frame.removeAttribute('srcdoc');gal.hide();savedId=null;
   done.textContent='';say(msg,'');say(changesMsg,'');build.textContent='BUILD IT';
   window.scrollTo({top:0,behavior:'smooth'});prompt.focus();
 });

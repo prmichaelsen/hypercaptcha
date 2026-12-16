@@ -349,6 +349,22 @@ export class CreateJob extends DurableObject {
     return { id, creatorToken };
   }
 
+  // A finished CAPTCHA that came from the one-request /create builder, saved so it has an
+  // id for the gallery and a /c/<id> link. No building steps run; it starts out done.
+  async importDone(id, prompt, title, html) {
+    if (await this.meta()) return { error: 'exists' };
+    const now = Date.now();
+    const creatorToken = rid();
+    const meta = {
+      id, prompt, status: 'done', step: null, round: 0, roundCap: ROUND_CAP,
+      plan: { title, challenge: title }, issues: [], feedback: null, tune: {}, tuning: tuningSpec(html),
+      versions: [{ n: 1, t: now, label: 'Final' }], final: 1, cost: 0, attempts: 0, error: null,
+      createdAt: now, updatedAt: now, tuningAt: null, doneAt: now, steps: [], creatorToken, source: 'fast',
+    };
+    await this.ctx.storage.put({ meta, 'v:1': html, log: [{ t: now, text: 'Saved from the quick builder.' }] });
+    return { id, creatorToken };
+  }
+
   async getCreatorToken() {
     const meta = await this.meta();
     return meta?.creatorToken || null;

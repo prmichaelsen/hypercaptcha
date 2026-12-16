@@ -173,10 +173,12 @@ input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
         <input id="link" readonly>
         <button class="vb" id="copy" aria-label="Copy link"><svg id="copyIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span id="copyText">COPY</span></button>
       </div>
+      <div id="galMount"></div>
     </div>
     <div class="ft"><span class="sp"></span><button class="vb gb" id="again">BUILD ANOTHER</button></div>
   </section>
 </main>
+<script src="/gallery-card.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -184,6 +186,7 @@ const CSP=`<meta http-equiv="Content-Security-Policy" content="default-src 'none
 const OUT='Create-your-own is out of budget until tomorrow (UTC).';
 const STEP={plan:'Planning.',build:'Building the first version.',review:'Reviewing it.',fix:'Fixing what the review found.',feedback:'Applying your change.',feedbackcheck:'Confirming your change applied.',polish:'Polishing.'};
 const COPY_ICON=$('copyIcon').innerHTML,CHECK_ICON='<path d="M20 6 9 17l-5-5"/>';
+const gal=GalleryCard.mount($('galMount'));let galFor=null;
 let jobId=null,st=null,poll=0,shown=0,html='',spec=[],tune={},solved=false,busy=false,cache={};
 
 const say=(el,t,c='bad')=>{el.textContent=t;el.className='msg '+c};
@@ -323,6 +326,7 @@ async function refresh(){
   if(st.status==='done'){
     $('preview').hidden=false;$('tuneCard').hidden=true;$('shareCard').hidden=false;
     $('link').value=`${location.origin}/c/${jobId}`;
+    if(galFor!==jobId){galFor=jobId;gal.show(jobId)}
     if(shown!=='final')await show('final');
   }else if(vs.length){
     $('preview').hidden=false;
@@ -371,7 +375,7 @@ async function go(){
 }
 
 function start(id,push){
-  jobId=id;st=null;shown=0;html='';spec=[];tune={};cache={};
+  jobId=id;galFor=null;gal.hide();st=null;shown=0;html='';spec=[];tune={};cache={};
   if(push)history.pushState(null,'','/create-advanced/'+id);
   refresh();
 }

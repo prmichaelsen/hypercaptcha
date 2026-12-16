@@ -234,6 +234,19 @@ async function createApi(request, env, path) {
     await job(env, id).start(id, prompt);
     return json({ id });
   }
+  // POST /api/create-fast/save {prompt, html} -> {id, creatorToken}. Stores a /create result as
+  // a finished job so it can be listed in the gallery. Costs nothing: no model call.
+  if (path === '/api/create-fast/save') {
+    if (m !== 'POST') return json({ error: 'POST only' }, 405);
+    const b = await body(request);
+    const prompt = String(b.prompt || '').trim().slice(0, 500);
+    const html = String(b.html || '').slice(0, 300000);
+    if (!prompt || !/<html[\s>]/i.test(html)) return json({ error: 'Nothing to save.' }, 400);
+    const title = prompt.replace(/\s+/g, ' ').slice(0, 80);
+    const id = newJobId();
+    const r = await job(env, id).importDone(id, prompt, title, html);
+    return r.error ? json({ error: 'Could not save.' }, 500) : json(r);
+  }
   const share = path.match(/^\/api\/c\/([0-9a-f]+)$/);
   if (share) {
     if (!validJobId(share[1])) return json({ error: 'Not found' }, 404);
@@ -477,7 +490,7 @@ export default {
     if (path === '/sandwich3d' || path === '/sandwich3d/') return Response.redirect(url.origin + '/sandwich', 301);
     if (request.method === 'POST' && path === '/api/smell') return judgeSmell(request, env);
     if (request.method === 'POST' && path === '/api/create-fast') return createFast(request, env);
-    if (path === '/api/create' || path.startsWith('/api/create/') || path.startsWith('/api/c/')) return createApi(request, env, path);
+    if (path === '/api/create' || path === '/api/create-fast/save' || path.startsWith('/api/create/') || path.startsWith('/api/c/')) return createApi(request, env, path);
     if (request.method === 'POST' && path === '/api/circle') return judgeCircle(request, env);
     if (path === '/api/gallery' || path.startsWith('/api/gallery/')) return galleryApi(request, env, path, ctx);
     // Old /create/<id> job links redirect to /create-advanced/<id>.
