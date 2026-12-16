@@ -1,5 +1,6 @@
 import { CreateJob, SpendMeter, Gallery, budget, newJobId, validJobId, OUT_OF_BUDGET, costOf, extractHtml, SYSTEM, meter, GATEWAY, MODEL } from './create.js';
 import { THUMB_KEY, renderGameShot } from './thumb.js';
+import { levelCard, playerCard, withOgImage, hasThumb, OG_VER } from './og.js';
 export { CreateJob, SpendMeter, Gallery };
 
 // Serves one site on two domains. The brand name follows the hostname; no redirect.
@@ -506,6 +507,11 @@ export default {
     if (path === '/api/create' || path === '/api/create-fast/save' || path.startsWith('/api/create/') || path.startsWith('/api/c/')) return createApi(request, env, path);
     if (request.method === 'POST' && path === '/api/circle') return judgeCircle(request, env);
     if (path === '/api/gallery' || path.startsWith('/api/gallery/')) return galleryApi(request, env, path, ctx);
+    // Link-preview cards: /og/<slug>.png (built-in level), /og/c/<id>.png (player CAPTCHA).
+    const ogLevel = path.match(/^\/og\/([a-z0-9-]+)\.png$/);
+    if (ogLevel && Object.hasOwn(LEVELS, ogLevel[1])) return levelCard(env, request, ogLevel[1]);
+    const ogPlayer = path.match(/^\/og\/c\/([0-9a-f]{20})\.png$/);
+    if (ogPlayer) return playerCard(env, request, ogPlayer[1], await job(env, ogPlayer[1]).summary().catch(() => null));
     // Old /create/<id> job links redirect to /create-advanced/<id>.
     const oldJob = path.match(/^\/create\/([0-9a-f]{20})\/?$/);
     if (oldJob) return Response.redirect(url.origin + '/create-advanced/' + oldJob[1], 301);
@@ -558,12 +564,14 @@ export default {
       .on('meta[data-brand-og]', { element(e) { e.setAttribute('content', title); } })
       .on('[data-brand]', { element(e) { e.setInnerContent(brand); } });
     if (goal) {
-      rw = rw
+      rw = withOgImage(rw, `${url.origin}/og/${slug}.png?v=${OG_VER}`, `${goal} - a ${brand} CAPTCHA`, { type: 'image/png' })
         .on('meta[property="og:description"], meta[name="twitter:description"], meta[name="description"]', { element(e) { e.setAttribute('content', goal); } });
       res = new Response(res.body, res);
       res.headers.set('cache-control', 'no-cache');
     } else if (sharedGoal) {
-      rw = rw.on('meta[property="og:description"], meta[name="twitter:description"]', { element(e) { e.setAttribute('content', sharedDesc); } });
+      const tv = (await hasThumb(env, page[2])) ? 't' : 'p';
+      rw = withOgImage(rw, `${url.origin}/og/c/${page[2]}.png?v=${OG_VER}${tv}`, `${sharedGoal.slice(0, 80)} - a ${brand} CAPTCHA`)
+        .on('meta[property="og:description"], meta[name="twitter:description"]', { element(e) { e.setAttribute('content', sharedDesc); } });
       res = new Response(res.body, res);
       res.headers.set('cache-control', 'no-cache');
     }
