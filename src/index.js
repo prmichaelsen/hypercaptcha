@@ -508,6 +508,7 @@ export default {
     if (request.method === 'POST' && path === '/api/circle') return judgeCircle(request, env);
     if (path === '/api/gallery' || path.startsWith('/api/gallery/')) return galleryApi(request, env, path, ctx);
     // Link-preview cards: /og/<slug>.png (built-in level), /og/c/<id>.png (player CAPTCHA).
+    if (path === '/og/site.png') return levelCard(env, request, 'site');
     const ogLevel = path.match(/^\/og\/([a-z0-9-]+)\.png$/);
     if (ogLevel && Object.hasOwn(LEVELS, ogLevel[1])) return levelCard(env, request, ogLevel[1]);
     const ogPlayer = path.match(/^\/og\/c\/([0-9a-f]{20})\.png$/);
@@ -522,10 +523,11 @@ export default {
       let res1 = await env.ASSETS.fetch(new Request(new URL('/gallery', url), request));
       if (!res1.headers.get('content-type')?.includes('text/html')) return res1;
       const galTitle = `Gallery — ${brand1}`;
-      return new HTMLRewriter()
+      return withOgImage(new HTMLRewriter()
         .on('title[data-brand-title]', { element(e) { e.setInnerContent(galTitle); } })
         .on('meta[data-brand-og]', { element(e) { e.setAttribute('content', galTitle); } })
-        .on('[data-brand]', { element(e) { e.setInnerContent(brand1); } })
+        .on('[data-brand]', { element(e) { e.setInnerContent(brand1); } }),
+        `${url.origin}/og/site.png?v=${OG_VER}`, `${brand1}: prove you're human`, { type: 'image/png' })
         .transform(res1);
     }
     // /levels — directory of all playable levels.
@@ -535,10 +537,11 @@ export default {
       let res0 = await env.ASSETS.fetch(new Request(new URL('/levels', url), request));
       if (!res0.headers.get('content-type')?.includes('text/html')) return res0;
       const lvTitle = `All captchas — ${brand0}`;
-      return new HTMLRewriter()
+      return withOgImage(new HTMLRewriter()
         .on('title[data-brand-title]', { element(e) { e.setInnerContent(lvTitle); } })
         .on('meta[data-brand-og]', { element(e) { e.setAttribute('content', lvTitle); } })
-        .on('[data-brand]', { element(e) { e.setInnerContent(brand0); } })
+        .on('[data-brand]', { element(e) { e.setInnerContent(brand0); } }),
+        `${url.origin}/og/site.png?v=${OG_VER}`, `${brand0}: prove you're human`, { type: 'image/png' })
         .transform(res0);
     }
     const slug = path.replace(/^\/+|\/+$/g, '').toLowerCase();
@@ -570,6 +573,8 @@ export default {
         .on('meta[property="og:description"], meta[name="twitter:description"], meta[name="description"]', { element(e) { e.setAttribute('content', goal); } });
       res = new Response(res.body, res);
       res.headers.set('cache-control', 'no-cache');
+    } else if (path === '/') {
+      rw = withOgImage(rw, `${url.origin}/og/site.png?v=${OG_VER}`, `${brand}: prove you're human`, { type: 'image/png' });
     } else if (sharedGoal) {
       const tv = (await hasThumb(env, page[2])) ? 't' : 'p';
       rw = withOgImage(rw, `${url.origin}/og/c/${page[2]}.png?v=${OG_VER}${tv}`, `${sharedGoal.slice(0, 80)} - a ${brand} CAPTCHA`)
