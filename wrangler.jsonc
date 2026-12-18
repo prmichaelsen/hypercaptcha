@@ -8,6 +8,10 @@
   // across Workers. A new id is checked against the settings of all Workers
   // in the account (the Workers API), not against the checkouts on this
   // machine. 1001 to 1008 are taken by other Workers; these two are not.
+  // The binding counts on the running instance that serves the connection.
+  // It refuses a client that reuses one connection (a browser) after about
+  // 20 calls a minute, and does not refuse a client that opens a new
+  // connection for each call. The bound on spend is the SpendMeter's cap.
   "ratelimits": [
     { "name": "CIRCLE_LIMIT", "namespace_id": "74021", "simple": { "limit": 20, "period": 60 } },
     { "name": "SMELL_LIMIT", "namespace_id": "74022", "simple": { "limit": 20, "period": 60 } }

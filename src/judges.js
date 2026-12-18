@@ -10,8 +10,11 @@
 //   reflecttech gateway. Before the call the judge checks the SpendMeter's
 //   daily cap; at the cap it makes no call and gives its failed-call answer.
 //   After the call the cost from the gateway's usage is added to the
-//   SpendMeter whether or not the verdict could be read. /api/smell has a
-//   per-IP rate limit like /api/circle. A meter that throws changes nothing
+//   SpendMeter whether or not the verdict could be read.
+//   /api/smell and /api/circle each ask a rate limit binding first (20
+//   calls in 60 seconds, keyed by IP address); it refuses a client that
+//   reuses one connection and not one that opens a connection per call.
+//   A meter that throws changes nothing
 //   for the player. No Cloudflare imports, so scripts/test-judges.mjs runs it
 //   in Node. Also: judgeSmell, judgeCircle, SMELL_LIMIT, CIRCLE_LIMIT,
 //   guardedHaiku, level judge spend, failed-call answer, fallback true.
