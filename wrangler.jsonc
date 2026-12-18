@@ -4,7 +4,8 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   "ratelimits": [
-    { "name": "CIRCLE_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+    { "name": "CIRCLE_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
+    { "name": "SMELL_LIMIT", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }
   ],
   // Create-your-own: one CreateJob object per build job, one global SpendMeter.
   // Gallery: single global Gallery object for the opt-in public gallery.

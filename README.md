@@ -40,3 +40,9 @@ curl -X POST https://captchapocalypse.com/api/gallery/admin/unhide \
 replaced): `node scripts/test-gallery-mod.mjs`. The check costs are added
 to the same SpendMeter as create-your-own; read today's total with
 `GET /api/gallery/admin/spend` and the admin bearer token.
+
+**Level judge test** (smell-of-blue and circle judges; the gateway call is
+replaced): `node scripts/test-judges.mjs`. Each judge checks the SpendMeter's
+cap before its call and adds the call's cost after it. `POST /api/smell` is
+limited to 20 calls per 60 seconds per IP (`SMELL_LIMIT`), like
+`POST /api/circle` (`CIRCLE_LIMIT`).
