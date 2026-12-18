@@ -45,4 +45,9 @@ to the same SpendMeter as create-your-own; read today's total with
 replaced): `node scripts/test-judges.mjs`. Each judge checks the SpendMeter's
 cap before its call and adds the call's cost after it. `POST /api/smell` is
 limited to 20 calls per 60 seconds per IP (`SMELL_LIMIT`), like
-`POST /api/circle` (`CIRCLE_LIMIT`).
+`POST /api/circle` (`CIRCLE_LIMIT`). The two limits use namespace ids
+`74021` (circle) and `74022` (smell) in `wrangler.jsonc`. A namespace id
+is shared by every Worker in the Cloudflare account that uses it, so a
+new id is checked against the rate limit bindings of all Workers in the
+account (Workers API, `GET /accounts/<id>/workers/scripts/<name>/settings`),
+not against the checkouts on one machine.

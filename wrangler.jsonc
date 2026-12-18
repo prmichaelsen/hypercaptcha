@@ -3,9 +3,14 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  // A rate limit namespace_id is shared by every Worker in the Cloudflare
+  // account that uses it: two bindings with one id share counters for a key,
+  // across Workers. A new id is checked against the settings of all Workers
+  // in the account (the Workers API), not against the checkouts on this
+  // machine. 1001 to 1008 are taken by other Workers; these two are not.
   "ratelimits": [
-    { "name": "CIRCLE_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
-    { "name": "SMELL_LIMIT", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }
+    { "name": "CIRCLE_LIMIT", "namespace_id": "74021", "simple": { "limit": 20, "period": 60 } },
+    { "name": "SMELL_LIMIT", "namespace_id": "74022", "simple": { "limit": 20, "period": 60 } }
   ],
   // Create-your-own: one CreateJob object per build job, one global SpendMeter.
   // Gallery: single global Gallery object for the opt-in public gallery.
