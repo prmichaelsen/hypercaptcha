@@ -661,6 +661,23 @@ export class Gallery extends DurableObject {
     return hidden.map(e => { const d = map.get('g:' + e.jobId); return d ? { jobId: d.jobId, title: d.title, addedAt: d.addedAt, reportCount: (d.reportedBy || []).length } : null; }).filter(Boolean);
   }
 
+  // Admin: list entries stored as rejected. They are not in idx, so read the
+  // stored 'g:' keys, a page at a time. Read-only.
+  async listRejected() {
+    const out = [];
+    let startAfter;
+    for (;;) {
+      const page = await this.ctx.storage.list({ prefix: 'g:', limit: 128, ...(startAfter ? { startAfter } : {}) });
+      if (!page.size) break;
+      for (const [key, d] of page) {
+        startAfter = key;
+        if (d && d.moderationVerdict === 'rejected') out.push({ jobId: d.jobId, title: d.title, addedAt: d.addedAt });
+      }
+      if (page.size < 128) break;
+    }
+    return out.sort((a, b) => a.addedAt - b.addedAt);
+  }
+
   // Admin: restore a hidden entry.
   async unhide(jobId) {
     const entry = await this.ctx.storage.get('g:' + jobId);

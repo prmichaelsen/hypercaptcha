@@ -22,6 +22,10 @@ entry.
 curl https://captchapocalypse.com/api/gallery/admin \
   -H "Authorization: Bearer <GALLERY_ADMIN_TOKEN>"
 
+# List entries stored as rejected (read-only), with each request text
+curl https://captchapocalypse.com/api/gallery/admin/rejected \
+  -H "Authorization: Bearer <GALLERY_ADMIN_TOKEN>"
+
 # Unhide an entry
 curl -X POST https://captchapocalypse.com/api/gallery/admin/unhide \
   -H "Authorization: Bearer <GALLERY_ADMIN_TOKEN>" \

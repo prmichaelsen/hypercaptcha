@@ -447,6 +447,19 @@ async function galleryApi(request, env, path, ctx) {
     return json(await budget(env));
   }
 
+  // GET /api/gallery/admin/rejected — entries stored as rejected, with the request text (admin only, read-only)
+  if (path === '/api/gallery/admin/rejected' && m === 'GET') {
+    const tok = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!env.GALLERY_ADMIN_TOKEN || tok !== env.GALLERY_ADMIN_TOKEN) return json({ error: 'Unauthorized' }, 401);
+    const list = await gallery(env).listRejected();
+    const entries = [];
+    for (const e of list) {
+      const st = validJobId(e.jobId) ? await job(env, e.jobId).meta().catch(() => null) : null;
+      entries.push({ ...e, prompt: (st && st.prompt) || '' });
+    }
+    return json({ entries });
+  }
+
   // POST /api/gallery/admin/unhide — restore a hidden entry (admin only)
   if (path === '/api/gallery/admin/unhide' && m === 'POST') {
     const tok = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
