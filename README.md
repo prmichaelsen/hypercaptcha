@@ -31,3 +31,8 @@ curl -X POST https://captchapocalypse.com/api/gallery/admin/unhide \
 
 `GALLERY_ADMIN_TOKEN` must be set as a Worker secret:
 `npx wrangler secret put GALLERY_ADMIN_TOKEN`
+
+**Gallery check test** (no network, no Cloudflare; the gateway call is
+replaced): `node scripts/test-gallery-mod.mjs`. The check costs are added
+to the same SpendMeter as create-your-own; read today's total with
+`GET /api/gallery/admin/spend` and the admin bearer token.

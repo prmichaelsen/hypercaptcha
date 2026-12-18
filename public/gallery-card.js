@@ -101,6 +101,7 @@
           if (r.ok && d && d.ok) { galState = 'listed'; msg('Added to the gallery.', 'ok'); }
           else if (d && d.rejected) { galState = 'rejected'; msg('This CAPTCHA was not suitable for the public gallery.'); }
           else if (d && d.budget) { msg('Gallery is busy. Try again later.'); }
+          else if (d && d.notRun) { msg('We could not check this CAPTCHA just now. Try again in a minute.'); }
           else { msg('Could not add to gallery. Try again.'); }
         }
       } catch { msg('Could not add to gallery. Try again.'); }
