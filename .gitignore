@@ -1,2 +1,4 @@
 node_modules
 .wrangler
+.web-game-worker-claim
+agent/runtime/
