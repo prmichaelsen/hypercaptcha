@@ -119,8 +119,11 @@ const tell=m=>{if(EMBED)window.parent.postMessage(Object.assign({sp:1},m),locati
 const cv=$('cv'),msg=$('msg'),bd=document.querySelector('.bd'),tapBtn=$('tap');
 const say=(t,c='bad')=>{msg.textContent=t;msg.className='msg '+c;if(c==='bad'){bd.classList.remove('shake');void bd.offsetWidth;bd.classList.add('shake')}tell({say:t,c})};
 const prog=f=>{$('bar').style.width=Math.max(0,Math.min(1,f))*100+'%'};
-let best=0;
-const lasted=t=>{if(t>best){best=t;$('best').textContent=`Best: ${t.toFixed(1)} s.`}return ` You lasted ${t.toFixed(1)} seconds.`};
+/* the best time survives a refresh; it stays in this browser and goes when the level is passed */
+const KEPT='cp-lv-spoon';
+let best=0;try{best=+JSON.parse(localStorage.getItem(KEPT)).best||0}catch(_){}
+const showBest=()=>{$('best').textContent=`Best: ${best.toFixed(1)} s.`};if(best)showBest();
+const lasted=t=>{if(t>best){best=t;showBest();try{localStorage.setItem(KEPT,JSON.stringify({best}))}catch(_){}}return ` You lasted ${t.toFixed(1)} seconds.`};
 const FAILS=['That egg had a family.','The egg has been informed. Posthumously.','That was a free-range egg. It ranged.','Eggs do not bounce. You have now confirmed this.','The egg is fine. The egg is not fine.','Breakfast is ruined. Try again.'];
 let lastFail=-1;
 const failLine=()=>{let i;do{i=Math.floor(Math.random()*FAILS.length)}while(i===lastFail);lastFail=i;return FAILS[i]};

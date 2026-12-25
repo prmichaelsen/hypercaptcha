@@ -550,10 +550,15 @@ const confP=[];
 /* ------------------------------------------------------------------
    Game state
 ------------------------------------------------------------------- */
+/* the attempt number survives a refresh; it stays in this browser and goes when the level is passed */
+const KEPT='cp-lv-golf';
+function keptAttempts(){try{return Math.max(1,JSON.parse(localStorage.getItem(KEPT)).attempts|0)}catch(_){return 1}}
+function keepAttempts(){try{attempts>1?localStorage.setItem(KEPT,JSON.stringify({attempts})):localStorage.removeItem(KEPT)}catch(_){}}
 let mode='aim'; // aim | drag | swing | roll | wait | sunk | done
-let ball=newBall(),aimA=Math.atan2(HOLE.x-TEE.x,-(HOLE.z-TEE.z)),power=0,attempts=1,clock=0,swingT=0,swingFrom=0,putterVis=1;
+let ball=newBall(),aimA=Math.atan2(HOLE.x-TEE.x,-(HOLE.z-TEE.z)),power=0,attempts=keptAttempts(),clock=0,swingT=0,swingFrom=0,putterVis=1;
 let sinkT=0,flagPop=0,doneShown=false;
 const hud=$('hud'),pow=$('pow'),powi=$('powi');
+hud.textContent='Attempt '+attempts;
 const setConf=v=>{$('conf').textContent=v+'%';$('confbar').style.width=v+'%'};
 
 function resetBall(){ball=newBall();mode='aim';power=0;swingT=0;putterVis=0;ballMesh.visible=true;ballMesh.scale.setScalar(1);hud.textContent='Attempt '+attempts}
@@ -574,7 +579,7 @@ function finishShot(){
   else if(b.ev.has('bumper')&&Math.random()<0.5)text=pick(SPECIAL.bumper);
   else text=MISSES[missI++%MISSES.length];
   const jab=JABS[attempts+1];
-  attempts++;
+  attempts++;keepAttempts();
   say(jab?text+' '+jab:text);
   setTimeout(resetBall,b.result==='oob'?900:1300);
 }
@@ -585,7 +590,7 @@ function win(){tell({win:1});
     for(let i=0;i<CONF;i++){const a=Math.random()*6.28,s=1+Math.random()*2.2;confP.push({p:new THREE.Vector3(HOLE.x,0.1,HOLE.z),v:new THREE.Vector3(Math.cos(a)*s*0.6,3+Math.random()*3,Math.sin(a)*s*0.6),r:new THREE.Euler(Math.random()*6,Math.random()*6,0),w:Math.random()*12});c.set(cols[i%cols.length]);confetti.setColorAt(i,c)}
     confetti.instanceColor.needsUpdate=true;}
 }
-function restart(){attempts=1;doneShown=false;setConf(50);const v=$('verify');v.disabled=false;v.textContent='VERIFY';confetti.visible=false;flagPop=0;resetBall();say('Again? Fine. Drag back from the ball to aim.','info')}
+function restart(){attempts=1;keepAttempts();doneShown=false;setConf(50);const v=$('verify');v.disabled=false;v.textContent='VERIFY';confetti.visible=false;flagPop=0;resetBall();say('Again? Fine. Drag back from the ball to aim.','info')}
 
 /* ------------------------------------------------------------------
    Input: drag back from the ball to aim and set power

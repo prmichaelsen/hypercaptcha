@@ -471,7 +471,7 @@ const L=[
   const AC=window.AudioContext||window.webkitAudioContext,ctx=state.ctx=new AC(),bufs={};
   const load=n=>bufs[n]||(bufs[n]=fetch(`notes/${n}.mp3`).then(r=>r.arrayBuffer()).then(d=>new Promise((ok,no)=>ctx.decodeAudioData(d,ok,no))));
   ORDER.forEach(load);
-  let playing=false,heard=false,wrong=0,done=false,src=null,gain=null,token=0;
+  let playing=false,heard=false,wrong=kept('audio').wrong||0,done=false,src=null,gain=null,token=0;
   const pick=prev=>{let n;do{n=ORDER[Math.floor(Math.random()*7)]}while(n===prev);return n};
   let note=pick();
   bd.innerHTML=`<button class="play" id="play" aria-label="Play the note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg><span id="playt">Play the note</span></button><div class="keys" id="keys">${ORDER.map(n=>`<button data-n="${n}" aria-label="Note ${n}">${n}</button>`).join('')}</div>`;
@@ -492,7 +492,7 @@ const L=[
    if(!heard){say('Play the note first. We know you were going to guess.');return}
    if(b.dataset.n===note){done=true;stop();$('keys').querySelectorAll('button').forEach(k=>k.disabled=true);$('play').disabled=true;
     say(wrong?`Correct. Took you ${wrong+1} tries, but humans are allowed to be bad at things.`:'Correct, first try. Perfect pitch. Human, or a tuning fork.','ok');setTimeout(next,1600);return}
-   const was=playing;stop();note=pick(note);wrong++;if(was)start();
+   const was=playing;stop();note=pick(note);wrong++;keep('audio',{wrong});if(was)start();
    say(jabs[(wrong-1)%jabs.length])}}},
 { id:'sing-solfege',s:'Please sing',t:SingJudge.SEQUENCE.join(' '),e:'',
  /* the microphone is read in this page only: samples become pitch numbers (sing-judge.js)
@@ -648,9 +648,9 @@ const L=[
   bd.innerHTML=`<div class="tos" id="tos" tabindex="0" aria-label="Terms of service"><h3>Terms of Being Human, version 4.0.4</h3><ol>${items.map(x=>`<li>${x===''?KEY:x}</li>`).join('')}</ol></div><div class="ckrow" id="tck" role="checkbox" aria-checked="false" tabindex="0"><span class="tbox" id="tbx"></span><span>I have read and agree to the terms of service</span></div>`;
   state.vis=false;state.on=false;
   const io=new IntersectionObserver(es=>{for(const e of es)state.vis=e.isIntersecting},{root:$('tos'),threshold:1});io.observe($('tkey'));state.cleanup=()=>io.disconnect();
-  const nags=['Please read all the terms of service before accepting.','Please read all of the terms of service.','The terms. All of them. Read them.','We can tell you have not read the terms.'];let n=0;
+  const nags=['Please read all the terms of service before accepting.','Please read all of the terms of service.','The terms. All of them. Read them.','We can tell you have not read the terms.'];let n=kept('terms').n||0;
   const toggle=()=>{
-   if(!state.vis){const c=$('tck');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');msg.textContent=nags[Math.min(n++,nags.length-1)];msg.className='msg bad';return}
+   if(!state.vis){const c=$('tck');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');msg.textContent=nags[Math.min(n++,nags.length-1)];keep('terms',{n});msg.className='msg bad';return}
    state.on=!state.on;$('tbx').classList.toggle('on',state.on);$('tck').setAttribute('aria-checked',state.on);
    $('tbx').innerHTML=state.on?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>':'';
    msg.textContent='';msg.className='msg'};
@@ -750,6 +750,19 @@ const SHARE_FROM=3;
 const KEY='cp-passed';
 const solved=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}};
 const remember=id=>{try{const a=solved();if(!a.includes(id)){a.push(id);localStorage.setItem(KEY,JSON.stringify(a))}}catch(_){}};
+/* ---------- a refresh keeps the player's place (this browser only; nothing is sent) ----------
+   cp-run is the level the full game is on. cp-lv-<id> is a level's own cheap counter, dropped
+   when the level is passed. Direct level links never read or write cp-run. */
+const RUN='cp-run';
+const kept=id=>{try{return JSON.parse(localStorage.getItem('cp-lv-'+id))||{}}catch(_){return{}}};
+const keep=(id,v)=>{try{localStorage.setItem('cp-lv-'+id,JSON.stringify(v))}catch(_){}};
+const forget=id=>{try{localStorage.removeItem('cp-lv-'+id)}catch(_){}};
+const saveRun=()=>{try{localStorage.setItem(RUN,JSON.stringify({id:L[lv].id,i:lv}))}catch(_){}};
+const clearRun=()=>{try{localStorage.removeItem(RUN);localStorage.removeItem('cp_sing_fails')}catch(_){}L.forEach(l=>forget(l.id))};
+/* the stored level; its index stands in if that level has since been renamed or removed */
+const resume=()=>{try{const r=JSON.parse(localStorage.getItem(RUN));if(!r)return 0;const i=L.findIndex(l=>l.id===r.id);return i>=0?i:Math.max(0,Math.min(L.length-1,r.i|0))}catch(_){return 0}};
+/* the link on the ending's 301 carries ?new, so a run half played on this domain starts over */
+if(new URLSearchParams(location.search).has('new')){clearRun();history.replaceState(null,'',location.pathname)}
 /* footer link: hidden in full game until 'count' level is passed; solo pages always show it */
 {const lf=document.getElementById('lvfooter');if(lf&&!SOLO)lf.hidden=!solved().includes('count');}
 const levelUrl=()=>location.origin+'/'+L[lv].id;
@@ -770,15 +783,17 @@ function finish(){const id=L[lv].id;remember(id);if(state.cleanup)state.cleanup(
  $('s-another').onclick=()=>{const done=solved(),others=L.map(l=>l.id).filter(x=>x!==id),fresh=others.filter(x=>!done.includes(x)),pool=fresh.length?fresh:others;location.href='/'+pool[Math.floor(Math.random()*pool.length)]};
  $('s-full').onclick=()=>{location.href='/'}}
 if(SOLO)lv=L.findIndex(l=>l.id===slug);
+if(!SOLO)lv=resume();
 function show(){const l=L[lv];if(state.cleanup)state.cleanup();state={};
  hd.style.display=l.bare?'none':'';document.querySelector('.ft').style.display=l.bare?'none':'';bd.style.minHeight=l.bare?'0':'';msg.style.display=l.bare?'none':'';
  hd.innerHTML=`${l.s?`<small>${l.s}</small>`:''}<strong>${l.t}</strong>${l.e?`<em>${l.e}</em>`:''}`;
  msg.textContent='';msg.className='msg';vb.style.visibility=l.noVerify?'hidden':'visible';vb.disabled=false;$('share').hidden=!(SOLO||lv>=SHARE_FROM);
  /* full game only: CAPTCHAs left including this one, from the share level on; hidden on the count level */
  {const r=$('rem'),off=SOLO||l.bare||lv<SHARE_FROM||l.id==='count';r.hidden=off;r.textContent=off?'':`${L.length-lv} remaining`}
-l.r()}
-function next(){if(SOLO)return finish();lv++;if(lv>=L.length)return end();show()}
+l.r();if(!SOLO)saveRun()}
+function next(){forget(L[lv].id);if(SOLO)return finish();lv++;if(lv>=L.length)return end();show()}
 function end(){
+ clearRun();
  const host=location.hostname.replace(/^www\./,'');
  const other=host.includes('hypercaptcha')?'https://captchapocalypse.com/':'https://hypercaptcha.com/';
  document.querySelectorAll('style,link[rel=stylesheet]').forEach(e=>e.remove());
@@ -794,7 +809,7 @@ function end(){
   document.documentElement.style.colorScheme='light';
   document.title='301 Moved Permanently';
   document.body.setAttribute('style','margin:8px;background:#fff;color:#000;font:16px "Times New Roman",Times,serif');
-  document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}">Click here if you are not redirected.</a></p><hr>`},2200)}
+  document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}?new">Click here if you are not redirected.</a></p><hr>`},2200)}
 vb.onclick=()=>{const r=L[lv].c?L[lv].c():true;if(r===null)return;
  if(r===true){
   if(!SOLO&&L[lv].id==='count'){remember('count');const lf=document.getElementById('lvfooter');if(lf)lf.hidden=false;}
