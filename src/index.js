@@ -25,6 +25,7 @@ const LEVELS = {
   'circle': 'Draw a perfect circle',
   'smell-of-blue': 'Describe the smell of the colour blue',
   'audio': 'Tap the note you hear',
+  'sing-solfege': 'Please sing so la fa ti do',
   'verify': 'Click the real VERIFY button',
   'spot-the-difference': 'Click every difference on the right picture',
   'shards': 'Type the characters you see',
@@ -403,6 +404,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     if (path === '/sandwich3d' || path === '/sandwich3d/') return Response.redirect(url.origin + '/sandwich', 301);
+    if (path === '/captcha/sing-solfege') return Response.redirect(url.origin + '/sing-solfege', 301);
     if (request.method === 'POST' && path === '/api/smell') return judgeSmell(request, env, judgeDeps(env));
     if (request.method === 'POST' && path === '/api/create-fast') return createFast(request, env);
     if (path === '/api/create' || path === '/api/create-fast/save' || path.startsWith('/api/create/') || path.startsWith('/api/c/')) return createApi(request, env, path);

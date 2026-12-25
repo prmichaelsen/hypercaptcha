@@ -163,6 +163,7 @@ canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border
   </section>
   <p class="lvfooter" id="lvfooter"><a href="/levels">All captchas</a></p>
 </main>
+<script src="/sing-judge.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -493,6 +494,39 @@ const L=[
     say(wrong?`Correct. Took you ${wrong+1} tries, but humans are allowed to be bad at things.`:'Correct, first try. Perfect pitch. Human, or a tuning fork.','ok');setTimeout(next,1600);return}
    const was=playing;stop();note=pick(note);wrong++;if(was)start();
    say(jabs[(wrong-1)%jabs.length])}}},
+{ id:'sing-solfege',s:'Please sing',t:'so la fa ti do',e:'',
+ /* the microphone is read in this page only: samples become pitch numbers (sing-judge.js)
+    and are dropped. Nothing is recorded, stored or sent. */
+ r(){const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>';
+  bd.innerHTML=`<button class="play" id="mic">${MIC}<span id="mict">Tap to sing</span></button><div id="micx" style="text-align:center" hidden><p id="mice" role="alert" style="font-weight:600;margin:14px 0 10px"></p>${SOLO?'':'<button class="vb ghost" id="micskip">Skip this one</button>'}</div>`;
+  const st=state;let ctx=null,stream=null,timer=0,pending=false;
+  const label=(t,on)=>{$('mict').textContent=t;$('mic').classList.toggle('on',!!on)};
+  const session=v=>{if(navigator.audioSession)try{navigator.audioSession.type=v}catch(_){}};
+  const stop=()=>{clearInterval(timer);timer=0;if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close().catch(()=>{});stream=ctx=null;session('auto')};
+  const trouble=t=>{stop();label('Tap to sing');$('mice').textContent=t;$('micx').hidden=false};
+  let frames=[];
+  const done=()=>{stop();label('Tap to sing');const ok=SingJudge.judge(SingJudge.notes(frames));frames=[];
+   if(ok){$('mic').disabled=true;pass(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5])}else say('Please sing so la fa ti do.')};
+  const start=async()=>{if(pending)return;pending=true;msg.textContent='';msg.className='msg';$('micx').hidden=true;
+   const AC=window.AudioContext||window.webkitAudioContext,md=navigator.mediaDevices;
+   if(!AC||!md||!md.getUserMedia){pending=false;return trouble('No microphone found. This check needs one.')}
+   session('play-and-record');ctx=new AC();ctx.resume().catch(()=>{});   /* inside the tap, or iOS keeps it asleep */
+   label('Waiting for the microphone');
+   let got;try{got=await md.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}
+   catch(e){pending=false;if(state!==st)return;const n=e&&e.name;
+    return trouble(n==='NotAllowedError'||n==='SecurityError'?'The microphone is blocked. Allow it for this site, then tap again.':n==='NotFoundError'?'No microphone found. This check needs one.':'The microphone did not start. Tap to try again.')}
+   pending=false;if(state!==st||!ctx){got.getTracks().forEach(t=>t.stop());return}
+   stream=got;const an=ctx.createAnalyser();an.fftSize=SingJudge.WINDOW;ctx.createMediaStreamSource(stream).connect(an);
+   const buf=new Float32Array(an.fftSize),t0=performance.now();let heard=0;frames=[];
+   label('Listening. Tap when done.',true);
+   timer=setInterval(()=>{an.getFloatTimeDomainData(buf);const now=performance.now(),f=SingJudge.frame(buf,ctx.sampleRate,now);
+    frames.push(f);if(f.cents!==null)heard=now;
+    if(heard&&now-heard>2500||now-t0>20000)done()},SingJudge.HOP_MS)};
+  $('mic').onclick=()=>timer?done():start();
+  const skip=$('micskip');if(skip)skip.onclick=()=>{stop();next()};
+  state.finish=()=>{if(!timer)return false;done();return true};
+  state.cleanup=stop},
+ c(){return state.finish()?null:'Please sing so la fa ti do.'}},
 { id:'verify',s:'Before anything else',t:'Click the real VERIFY button',e:'The other buttons are decoys.',noVerify:1,
  r(){const fakes=[['VERIFLY','That button says VERIFLY. It verifies flies.'],['VEIRFY','VEIRFY. Read it again, slowly.'],['VERІFY','That I was Cyrillic. Classic mistake.'],['VERITY','That one verifies truth. Different department.'],['V E R I F Y','That one was spaced out. Like you, apparently.'],['VERIFY.','The period makes it final. Too final.'],['VERlFY','That was a lowercase L. We are disappointed.'],['VERIFRY','VERIFRY fries things. Please do not.']];
   const all=shuffle([['VERIFY',null],...fakes]);

@@ -1,0 +1,87 @@
+/* Note judge for the "sing so la fa ti do" level. Pure functions, no DOM, no
+   network: microphone samples go in, pass or fail comes out, and nothing is kept.
+   Movable do: the first note sung is "so" and sets the key; every later note is
+   judged by its interval from it, in any octave, within TOLERANCE cents.
+   Tests: scripts/test-sing-judge.mjs */
+(function (root) {
+  const TOLERANCE = 50;   // cents
+  // Cents above the first note (so), modulo an octave: so la fa ti do.
+  const TARGET = [0, 200, 1000, 400, 500];
+  const WINDOW = 2048, HOP_MS = 25;
+  const MIN_RMS = 0.008;  // quieter than this is silence
+  const CLARITY = 0.15;   // YIN threshold: lower means "clearly a tone"
+  const FMIN = 70, FMAX = 1100;
+  const STEP = 70;        // a frame this far from the current note starts another
+  const MIN_NOTE_MS = 140;
+  const BREATH_MS = 70;   // a silence this long separates two notes
+
+  // YIN (de Cheveigné and Kawahara 2002). Returns Hz, or null for silence/noise.
+  function detect(buf, sr) {
+    let e = 0;
+    for (let i = 0; i < buf.length; i++) e += buf[i] * buf[i];
+    if (Math.sqrt(e / buf.length) < MIN_RMS) return null;
+    const tmax = Math.min(Math.floor(sr / FMIN), buf.length >> 1), tmin = Math.floor(sr / FMAX);
+    const W = buf.length - tmax, d = new Float32Array(tmax + 1);
+    let sum = 0;
+    d[0] = 1;
+    for (let tau = 1; tau <= tmax; tau++) {
+      let s = 0;
+      for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + tau]; s += x * x; }
+      sum += s;
+      d[tau] = sum ? s * tau / sum : 1;
+    }
+    for (let tau = tmin; tau < tmax; tau++) {
+      if (d[tau] >= CLARITY) continue;
+      while (tau + 1 < tmax && d[tau + 1] < d[tau]) tau++;
+      const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
+      return sr / (tau + (den ? (a - c) / (2 * den) : 0));
+    }
+    return null;
+  }
+
+  const frame = (buf, sr, t) => { const f = detect(buf, sr); return { t, cents: f ? 1200 * Math.log2(f / 440) : null }; };
+
+  // A whole recording to frames, for tests. The level builds the same frames live.
+  function track(samples, sr) {
+    const out = [], hop = Math.round(sr * HOP_MS / 1000);
+    for (let i = 0; i + WINDOW <= samples.length; i += hop) out.push(frame(samples.subarray(i, i + WINDOW), sr, i / sr * 1000));
+    return out;
+  }
+
+  const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+  // Frames to distinct sung notes: stretches of steady pitch. Glides and blips are
+  // too short to count; a note the detector briefly lost is joined back together.
+  function notes(frames) {
+    const runs = [];
+    let cur = null;
+    const close = () => { if (cur && cur.end - cur.start + HOP_MS >= MIN_NOTE_MS) runs.push(cur); cur = null; };
+    frames.forEach((f, i) => {
+      if (f.cents === null) { if (cur && f.t - cur.end >= BREATH_MS) close(); return; }
+      // median of three neighbours removes single wrong-octave frames
+      const near = [frames[i - 1], f, frames[i + 1]].filter(x => x && x.cents !== null).map(x => x.cents);
+      const c = near.length === 3 ? median(near) : f.cents;
+      if (cur && Math.abs(c - median(cur.all)) > STEP) close();
+      if (!cur) cur = { start: f.t, end: f.t, all: [c] };
+      else { cur.end = f.t; cur.all.push(c); }
+    });
+    close();
+    const out = [];
+    for (const r of runs) {
+      const last = out[out.length - 1];
+      if (last && r.start - last.end < BREATH_MS + HOP_MS && Math.abs(median(r.all) - median(last.all)) <= STEP * 0.7) { last.end = r.end; last.all.push(...r.all); }
+      else out.push(r);
+    }
+    return out.map(r => ({ cents: median(r.all), ms: r.end - r.start + HOP_MS }));
+  }
+
+  function judge(sung) {
+    if (sung.length !== TARGET.length) return false;
+    return sung.every((n, i) => {
+      const off = (((n.cents - sung[0].cents - TARGET[i]) % 1200) + 1800) % 1200 - 600;
+      return Math.abs(off) <= TOLERANCE;
+    });
+  }
+
+  root.SingJudge = { TOLERANCE, WINDOW, HOP_MS, detect, frame, track, notes, judge, judgeSamples: (s, sr) => judge(notes(track(s, sr))) };
+})(typeof window !== 'undefined' ? window : globalThis);
