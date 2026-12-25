@@ -92,5 +92,40 @@ n++;
 if (J.judge(J.notes(J.track(sungOther, 48000)), OTHER) && !J.judgeSamples(sungOther, 48000)) console.log('ok   another sequence (fa so la ti do)');
 else { fail++; console.log('FAIL another sequence (fa so la ti do)'); }
 
+// Help steps: what the level plays and what is left to sing, by failed tries.
+function same(label, got, want) {
+  n++;
+  if (JSON.stringify(got) === JSON.stringify(want)) return console.log(`ok   ${label}`);
+  fail++;
+  console.log(`FAIL ${label}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+}
+const C4 = 261.63, played = f => (J.help?.(f).play || []).map(g => g.map(x => Math.round(x)));
+const ALL = ['do', 're', 'mi', 'fa', 'so', 'la', 'ti', 'do'];
+for (const f of [0, 1]) same(`${f} failures: nothing played`, J.help && played(f), []);
+for (const f of [2, 4]) same(`${f} failures: do played`, played(f), [[262]]);
+for (const f of [5, 9]) same(`${f} failures: do re mi played`, played(f), [[262, 294, 330]]);
+for (const f of [10, 25]) same(`${f} failures: do re mi and la ti do played`, played(f), [[262, 294, 330], [440, 494, 523]]);
+for (const f of [0, 4]) same(`${f} failures: all eight to sing`, J.help?.(f).sing, ALL);
+same('5 failures: fa so la ti do to sing', J.help?.(5).sing, ['fa', 'so', 'la', 'ti', 'do']);
+same('10 failures: fa so to sing', J.help?.(10).sing, ['fa', 'so']);
+
+const passes = (samples, fails) => !!J.passes?.(J.notes(J.track(samples, 48000)), fails);
+const step = (label, fails, semis, want, doHz = C4) => same(`${fails} failures: ${label}`, passes(run(doHz, semis, { voice: true }), fails), want);
+const REST = [5, 7, 9, 11, 12], MID = [5, 7];
+step('the rest alone is not enough yet', 4, REST, false);
+step('fa so la ti do passes', 5, REST, true);
+step('fa so la ti do an octave down passes', 5, REST, true, C4 / 2);
+step('fa so la ti do in another key fails', 5, REST, false, 174.61);
+step('a semitone off fails', 5, [5, 7, 10, 11, 12], false);
+step('fa so alone is not enough yet', 9, MID, false);
+step('fa so passes', 10, MID, true);
+step('fa so an octave down passes', 10, MID, true, C4 / 2);
+step('off-pitch fa fails', 10, [6, 7], false);
+step('off-pitch so fails', 10, [5, 8], false);
+step('fa so in another key fails', 10, MID, false, 293.66);
+step('so fa fails', 10, [7, 5], false);
+step('fa alone fails', 10, [5], false);
+step('the whole scale still passes in any key', 10, RIGHT, true, 174.61);
+
 console.log(fail ? `${fail} of ${n} FAILED` : `all ${n} passed`);
 process.exit(fail ? 1 : 0);

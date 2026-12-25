@@ -499,26 +499,34 @@ const L=[
     and are dropped. Nothing is recorded, stored or sent. */
  r(){const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>';
   const SPK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
-  bd.innerHTML=`<button class="play" id="mic">${MIC}<span id="mict">Tap to sing</span></button><div id="hearw" style="text-align:center;margin-top:12px" hidden><button class="vb ghost" id="hear" style="display:inline-flex;align-items:center;gap:8px">${SPK}Hear the starting note</button></div><div id="micx" style="text-align:center" hidden><p id="mice" role="alert" style="font-weight:600;margin:14px 0 10px"></p>${SOLO?'':'<button class="vb ghost" id="micskip">Skip this one</button>'}</div>`;
+  bd.innerHTML=`<button class="play" id="mic">${MIC}<span id="mict">Tap to sing</span></button><div id="hearw" style="text-align:center;margin-top:12px" hidden><button class="vb ghost" id="hear" style="display:inline-flex;align-items:center;gap:8px">${SPK}<span id="heart"></span></button></div><div id="micx" style="text-align:center" hidden><p id="mice" role="alert" style="font-weight:600;margin:14px 0 10px"></p>${SOLO?'':'<button class="vb ghost" id="micskip">Skip this one</button>'}</div>`;
   const st=state,me=this,ask=`Please sing ${SingJudge.SEQUENCE.join(' ')}.`,hearw=$('hearw'),hear=$('hear');let ctx=null,stream=null,timer=0,pending=false;
   const label=(t,on)=>{$('mict').textContent=t;$('mic').classList.toggle('on',!!on)};
   const session=v=>{if(navigator.audioSession)try{navigator.audioSession.type=v}catch(_){}};
   const stop=()=>{if(hear)hear.disabled=false;clearInterval(timer);timer=0;if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close().catch(()=>{});stream=ctx=null;session('auto')};
   const trouble=t=>{stop();label('Tap to sing');$('mice').textContent=t;$('micx').hidden=false};
-  /* after 2 failed tries: the one help this level gives is the first note. The run is
-     still judged in the player's own key (movable do), so the note is never a new rule. */
-  let out=null,tone=null;
-  const hush=()=>{if(!tone)return;tone.onended=null;try{tone.stop()}catch(_){}tone=null};
+  /* help steps up with the failed tries: after 2 the level plays do, after 5 do re mi, after 10
+     do re mi, a gap, la ti do. Notes played from 5 on are given (sing-judge.js). The count stays
+     in this browser, so a refresh keeps it; passing clears it. */
+  const FK='cp_sing_fails';
+  try{const v=localStorage.getItem(FK);if(v)me.fails=+v||0}catch(_){}
+  const keep=n=>{me.fails=n;try{if(n)localStorage.setItem(FK,n);else localStorage.removeItem(FK)}catch(_){}};
+  const offer=()=>{hearw.hidden=!(me.fails>=2);$('heart').textContent=me.fails>=5?'Hear the given notes':'Hear the starting note'};
+  let out=null,tones=[];
+  const hush=()=>{tones.forEach(o=>{o.onended=null;try{o.stop()}catch(_){}});tones=[]};
   const wake=()=>{if(!out)out=new (window.AudioContext||window.webkitAudioContext)();out.resume().catch(()=>{})};   /* first called inside a tap, so iOS lets it sound later */
-  const startNote=()=>{hush();session('playback');wake();const t=out.currentTime,o=out.createOscillator(),g=out.createGain();
-   o.type='triangle';o.frequency.value=SingJudge.START_HZ;
-   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.6,t+.03);g.gain.setValueAtTime(.6,t+1.2);g.gain.linearRampToValueAtTime(0,t+1.5);
-   o.connect(g).connect(out.destination);o.onended=()=>{tone=null;session('auto')};o.start(t);o.stop(t+1.55);tone=o};
-  hear.onclick=startNote;hearw.hidden=!(me.fails>=2);
+  const playHelp=()=>{hush();session('playback');wake();
+   const {play,sing}=SingJudge.help(me.fails||0),one=(me.fails||0)<5,hold=one?1.5:.5,step=.6;let t=out.currentTime+.02;
+   play.forEach((group,i)=>{if(i)t+=sing.length*step;
+    group.forEach(hz=>{const o=out.createOscillator(),g=out.createGain();o.type='triangle';o.frequency.value=hz;
+     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.6,t+.03);g.gain.setValueAtTime(.6,t+hold-.1);g.gain.linearRampToValueAtTime(0,t+hold);
+     o.connect(g).connect(out.destination);o.start(t);o.stop(t+hold+.05);tones.push(o);t+=step})});
+   const last=tones[tones.length-1];if(last)last.onended=()=>{tones=[];session('auto')}};
+  hear.onclick=playHelp;offer();
   let frames=[];
-  const done=()=>{stop();label('Tap to sing');const ok=SingJudge.judge(SingJudge.notes(frames));frames=[];
-   if(ok){$('mic').disabled=true;pass(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5])}else{say(ask);me.fails=(me.fails||0)+1;   /* kept on the level, so reload does not forget it */
-    if(me.fails>=2){hearw.hidden=false;if(me.fails===2)startNote()}}};
+  const done=()=>{stop();label('Tap to sing');const ok=SingJudge.passes(SingJudge.notes(frames),me.fails||0);frames=[];
+   if(ok){keep(0);$('mic').disabled=true;pass(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5])}else{say(ask);keep((me.fails||0)+1);
+    offer();if([2,5,10].includes(me.fails))playHelp()}};
   const start=async()=>{if(pending)return;pending=true;msg.textContent='';msg.className='msg';$('micx').hidden=true;
    const AC=window.AudioContext||window.webkitAudioContext,md=navigator.mediaDevices;
    if(!AC||!md||!md.getUserMedia){pending=false;return trouble('No microphone found. This check needs one.')}
@@ -535,7 +543,7 @@ const L=[
     frames.push(f);if(f.cents!==null)heard=now;
     if(heard&&now-heard>2500||now-t0>30000)done()},SingJudge.HOP_MS)};
   $('mic').onclick=()=>timer?done():start();
-  const skip=$('micskip');if(skip)skip.onclick=()=>{stop();next()};
+  const skip=$('micskip');if(skip)skip.onclick=()=>{stop();keep(0);next()};
   state.finish=()=>{if(!timer)return false;done();return true};
   state.cleanup=()=>{stop();hush();if(out)out.close().catch(()=>{});out=null}},
  c(){return state.finish()?null:`Please sing ${SingJudge.SEQUENCE.join(' ')}.`}},

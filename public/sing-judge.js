@@ -3,12 +3,18 @@
    The notes to sing are data: SEQUENCE, a list of scale degrees. Movable do: the
    first note sung sets the key; every later note is judged by its interval from
    it, in any octave, within TOLERANCE cents.
+   Help by failed tries: after 5 the level gives the first three notes and after
+   10 the last three too. Only the notes left over then have to be sung, and they
+   are judged against the played notes (do = C4), still in any octave.
    Tests: scripts/test-sing-judge.mjs */
 (function (root) {
   const TOLERANCE = 50;   // cents
   const SEQUENCE = ['do', 're', 'mi', 'fa', 'so', 'la', 'ti', 'do'];  // the notes to sing, in order
   const DEGREE = { do: 0, re: 200, mi: 400, fa: 500, so: 700, la: 900, ti: 1100 };  // cents above do
-  const START_HZ = 261.63 * 2 ** (DEGREE[SEQUENCE[0]] / 1200);  // the note given after 2 misses (do = C4)
+  const DO_HZ = 261.63;   // the key of the played notes (C4)
+  // where each note of the sequence is played: rising, so the last do is an octave up
+  const PLAYED = SEQUENCE.reduce((a, name) => { let c = DEGREE[name]; while (a.length && c < a[a.length - 1]) c += 1200; return [...a, c]; }, [])
+    .map(c => DO_HZ * 2 ** (c / 1200));
   const WINDOW = 2048, HOP_MS = 25;
   const MIN_RMS = 0.008;  // quieter than this is silence
   const CLARITY = 0.15;   // YIN threshold: lower means "clearly a tone"
@@ -77,15 +83,26 @@
     return out.map(r => ({ cents: median(r.all), ms: r.end - r.start + HOP_MS }));
   }
 
-  function judge(sung, sequence = SEQUENCE) {
-    if (sung.length !== sequence.length) return false;
-    return sung.every((n, i) => {
-      const want = DEGREE[sequence[i]] - DEGREE[sequence[0]];
-      // distance from the wanted interval, folded into -600..600 so any octave counts
-      const off = ((((n.cents - sung[0].cents - want) % 1200) + 1800) % 1200) - 600;
-      return Math.abs(off) <= TOLERANCE;
-    });
+  // each note against base + its degree; the distance is folded into -600..600 so any octave counts
+  const matches = (sung, sequence, base) => sung.length === sequence.length && sung.every((n, i) =>
+    Math.abs(((((n.cents - base - DEGREE[sequence[i]]) % 1200) + 1800) % 1200) - 600) <= TOLERANCE);
+
+  // the whole run in the singer's own key
+  const judge = (sung, sequence = SEQUENCE) => !!sung.length && matches(sung, sequence, sung[0].cents - DEGREE[sequence[0]]);
+
+  // What the level plays (groups of Hz, a gap where the singer's notes go) and what is left to sing.
+  function help(fails) {
+    const lead = fails >= 5 ? 3 : 0, tail = fails >= 10 ? 3 : 0, end = SEQUENCE.length - tail;
+    const play = fails >= 5 ? [PLAYED.slice(0, lead)] : fails >= 2 ? [PLAYED.slice(0, 1)] : [];
+    if (tail) play.push(PLAYED.slice(end));
+    return { play, sing: SEQUENCE.slice(lead, end) };
   }
 
-  root.SingJudge = { SEQUENCE, START_HZ, TOLERANCE, WINDOW, HOP_MS, detect, frame, track, notes, judge, judgeSamples: (s, sr, sequence) => judge(notes(track(s, sr)), sequence) };
+  // A try after `fails` failed ones: the whole run always passes; once notes are given, so do the rest alone.
+  function passes(sung, fails = 0) {
+    const { sing } = help(fails);
+    return judge(sung) || (sing.length < SEQUENCE.length && matches(sung, sing, 1200 * Math.log2(DO_HZ / 440)));
+  }
+
+  root.SingJudge = { SEQUENCE, TOLERANCE, WINDOW, HOP_MS, detect, frame, track, notes, judge, help, passes, judgeSamples: (s, sr, sequence) => judge(notes(track(s, sr)), sequence) };
 })(typeof window !== 'undefined' ? window : globalThis);

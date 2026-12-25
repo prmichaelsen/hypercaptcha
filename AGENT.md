@@ -27,9 +27,11 @@
   but never how to pass (never names or hints at an accepted smell,
   never gives a direction toward a correct answer).
 - One exception to no-hints, chosen by the originator (2026-12-25),
-  for `/sing-solfege` only: after 2 failed tries it plays the starting
-  note (do) once and offers it again. Nothing says which note was
-  wrong or how close the player was.
+  for `/sing-solfege` only: the help steps up with failed tries. After
+  2 it plays do, after 5 do re mi, after 10 do re mi and la ti do. The
+  count stays in localStorage (`cp_sing_fails`) until the level is
+  passed. Nothing says which note was wrong or how close the player
+  was.
 - The share button sends only the URL — `{url}` only, no title, no
   text.
 - The share icon sits to the right of the info icon and appears from

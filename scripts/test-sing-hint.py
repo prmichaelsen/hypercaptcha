@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""The singing level gives the starting note after 2 failed tries, and not before.
+"""The singing level's help steps up with the failed tries: nothing, then do
+(2), then do re mi (5), then do re mi and la ti do (10).
 
 A stand-in microphone sings the given semitones (a stream from WebAudio), and
 every tone the page itself starts is recorded. Runs the direct link and the
 level inside the full game.
-Usage: python3 scripts/test-sing-hint.py [baseUrl]   (default: wrangler dev)
+Usage: python3 scripts/test-sing-hint.py [baseUrl] [shotDir]   (default: wrangler dev)
 """
 import sys
 from playwright.sync_api import sync_playwright
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8787').rstrip('/')
+SHOTS = sys.argv[2] if len(sys.argv) > 2 else None
 RIGHT = [0, 2, 4, 5, 7, 9, 11, 12]
 WRONG = [0, 2, 4, 5, 7, 9, 11, 14]
+REST = [5, 7, 9, 11, 12]
+MIDDLE = [5, 7]
 ASK = 'Please sing do re mi fa so la ti do.'
 
 STUB = """
 window.__tones=[];window.__sing={semis:[],do:261.63};
 const realStart=OscillatorNode.prototype.start;
-OscillatorNode.prototype.start=function(...a){window.__tones.push(Math.round(this.frequency.value*100)/100);return realStart.apply(this,a)};
+OscillatorNode.prototype.start=function(...a){window.__tones.push([Math.round(this.frequency.value),a[0]||0]);return realStart.apply(this,a)};
 navigator.mediaDevices.getUserMedia=async()=>{
   const c=new AudioContext();await c.resume();
   const o=c.createOscillator(),g=c.createGain(),d=c.createMediaStreamDestination();
@@ -46,27 +50,74 @@ def attempt(pg, semis, do=261.63):
 
 
 def tones(pg):
-    return pg.evaluate('window.__tones')
+    return [f for f, _ in pg.evaluate('window.__tones')]
 
 
-def run(pg, where):
+DO = [262]
+LEAD = [262, 294, 330]
+BOTH = LEAD + [440, 494, 523]
+
+
+def shot(pg, name):
+    if SHOTS:
+        pg.wait_for_timeout(200)
+        pg.screenshot(path=f'{SHOTS}/{name}.png')
+
+
+def stored(pg):
+    return pg.evaluate('localStorage.getItem("cp_sing_fails")')
+
+
+def fail_times(pg, n):
+    for _ in range(n):
+        attempt(pg, [1])
+
+
+def new_tones(pg):
+    heard = tones(pg)
+    pg.evaluate('window.__tones = []')
+    return heard
+
+
+def to_five(pg, where):
     check(f'{where}: header names the scale', 'do re mi fa so la ti do' in pg.inner_text('#card'))
     check(f'{where}: no replay button at first', not pg.is_visible('#hear'))
     attempt(pg, WRONG)
-    check(f'{where}: 1st failure plays no note', tones(pg) == [], tones(pg))
-    check(f'{where}: 1st failure offers none', not pg.is_visible('#hear'))
+    check(f'{where}: no note before 2 failures', tones(pg) == [] and not pg.is_visible('#hear'), tones(pg))
     check(f'{where}: the re-ask is plain', pg.get_by_text(ASK).is_visible())
     pg.click('#verify')  # Verify with nothing recorded is not an attempt
     pg.wait_for_timeout(200)
-    check(f'{where}: Verify without singing plays nothing', tones(pg) == [], tones(pg))
-    attempt(pg, WRONG)
-    check(f'{where}: 2nd failure plays do once', tones(pg) == [261.63], tones(pg))
-    check(f'{where}: 2nd failure offers to hear it again', pg.is_visible('#hear'))
-    check(f'{where}: the re-ask stays plain', pg.get_by_text(ASK).is_visible())
+    attempt(pg, [1])
+    check(f'{where}: 2 failures play only do', new_tones(pg) == DO)
+    check(f'{where}: and offer it again', 'starting note' in pg.inner_text('#hearw'))
+    shot(pg, f'{where}-2-failures')
     pg.click('#hear')
-    check(f'{where}: the button plays do again', tones(pg) == [261.63] * 2, tones(pg))
-    attempt(pg, WRONG)
-    check(f'{where}: 3rd failure does not play on its own', len(tones(pg)) == 2, tones(pg))
+    check(f'{where}: the button plays do again', new_tones(pg) == DO)
+    fail_times(pg, 1)
+    attempt(pg, REST)  # 4th failure: all eight are still asked for
+    check(f'{where}: 3rd and 4th failure play nothing on their own', tones(pg) == [], tones(pg))
+    attempt(pg, [1])
+    check(f'{where}: 5 failures play do re mi', new_tones(pg) == LEAD)
+    check(f'{where}: the button now names given notes', 'given notes' in pg.inner_text('#hearw'))
+    check(f'{where}: the re-ask stays plain', pg.get_by_text(ASK).is_visible())
+    shot(pg, f'{where}-5-failures')
+
+
+def to_ten(pg, where):
+    fail_times(pg, 4)
+    check(f'{where}: 6th to 9th failure play nothing on their own', tones(pg) == [], tones(pg))
+    pg.click('#hear')
+    check(f'{where}: at 9 failures still only do re mi', new_tones(pg) == LEAD)
+    attempt(pg, MIDDLE)  # 10th failure: fa so alone is not yet enough
+    heard = pg.evaluate('window.__tones')
+    check(f'{where}: 10 failures play do re mi and la ti do', new_tones(pg) == BOTH, heard)
+    starts = [w for _, w in heard]
+    if len(starts) == 6:
+        step = starts[1] - starts[0]
+        check(f'{where}: a gap two notes long sits between them', abs(starts[3] - starts[2] - 3 * step) < .01, starts)
+    shot(pg, f'{where}-10-failures')
+    attempt(pg, [5, 8])
+    check(f'{where}: an off-pitch fa so still fails', pg.get_by_text(ASK).is_visible() and pg.locator('#mic').is_enabled())
 
 
 def main():
@@ -76,16 +127,45 @@ def main():
         ctx.add_init_script(STUB)
         errors = []
 
-        pg = ctx.new_page()
-        pg.on('pageerror', lambda e: errors.append(str(e)))
+        def page():
+            pg = ctx.new_page()
+            pg.on('pageerror', lambda e: errors.append(str(e)))
+            return pg
+
+        pg = page()
         pg.goto(f'{BASE}/sing-solfege')
-        run(pg, 'direct link')
+        to_five(pg, 'direct-link')
+        attempt(pg, REST, do=174.61)
+        check('5 failures: the rest in another key fails', pg.get_by_text(ASK).is_visible())
+        attempt(pg, REST)
+        pg.wait_for_timeout(2000)
+        check('5 failures: fa so la ti do on pitch passes', pg.get_by_text('Verified.').is_visible())
+
+        pg.goto(f'{BASE}/sing-solfege')
+        check('after a pass, a reload starts from 0', not pg.is_visible('#hear') and stored(pg) is None, stored(pg))
+        fail_times(pg, 6)
+        new_tones(pg)
+        pg.reload()
+        pg.wait_for_timeout(500)
+        check('6 failures survive a page reload', pg.is_visible('#hear') and stored(pg) == '6', stored(pg))
+        check('the reload itself plays nothing', tones(pg) == [], tones(pg))
+        pg.click('#hear')
+        check('after the reload do re mi is still played', new_tones(pg) == LEAD)
+        attempt(pg, REST)
+        pg.wait_for_timeout(2000)
+        check('after the reload fa so la ti do passes', pg.get_by_text('Verified.').is_visible())
+        pg.reload()
+        pg.wait_for_timeout(500)
+        check('passed, reloaded: the count is back at 0', not pg.is_visible('#hear') and stored(pg) is None, stored(pg))
+        fail_times(pg, 5)
         pg.click('#reload')
         pg.wait_for_timeout(300)
-        check('reload keeps the button and plays nothing', pg.is_visible('#hear') and len(tones(pg)) == 2, tones(pg))
-        attempt(pg, RIGHT, do=174.61)  # the player's own key, not the given one
+        check('the captcha reload button keeps the count', 'given notes' in pg.inner_text('#hearw'))
+        new_tones(pg)
+        to_ten(pg, 'direct-link')
+        attempt(pg, MIDDLE)
         pg.wait_for_timeout(2000)
-        check('direct link: right run in another key passes', pg.get_by_text('Verified.').is_visible())
+        check('10 failures: fa so on pitch passes', pg.get_by_text('Verified.').is_visible())
 
         # the same level inside the full game: start the run at it
         def start_here(route):
@@ -94,16 +174,18 @@ def main():
             assert mark in body
             route.fulfill(body=body.replace(mark, "lv=L.findIndex(l=>l.id==='sing-solfege');"),
                           content_type='text/html')
-        pg = ctx.new_page()
-        pg.on('pageerror', lambda e: errors.append(str(e)))
+        pg = page()
+        pg.goto(f'{BASE}/sing-solfege')
+        pg.evaluate('localStorage.clear()')
         pg.route(f'{BASE}/', start_here)
         pg.goto(f'{BASE}/')
         pg.wait_for_selector('#mic', timeout=10000)
         check('full game has the level, with a remaining count', 'remaining' in pg.inner_text('#card'))
-        run(pg, 'full game')
-        attempt(pg, RIGHT)
+        to_five(pg, 'full-game')
+        to_ten(pg, 'full-game')
+        attempt(pg, MIDDLE)
         pg.wait_for_timeout(2000)
-        check('full game: right run moves to the next level', pg.locator('#mic').count() == 0)
+        check('full game: fa so moves to the next level', pg.locator('#mic').count() == 0)
 
         check('no page errors', not errors, errors)
         b.close()
