@@ -3,8 +3,8 @@
 (2), then do re mi (5), then do re mi and la ti do (10).
 
 A stand-in microphone sings the given semitones (a stream from WebAudio), and
-every tone the page itself starts is recorded. Runs the direct link and the
-level inside the full game.
+every tone the page itself starts is recorded. Runs on the direct link: the
+level is not part of the full game.
 Usage: python3 scripts/test-sing-hint.py [baseUrl] [shotDir]   (default: wrangler dev)
 """
 import sys
@@ -166,26 +166,6 @@ def main():
         attempt(pg, MIDDLE)
         pg.wait_for_timeout(2000)
         check('10 failures: fa so on pitch passes', pg.get_by_text('Verified.').is_visible())
-
-        # the same level inside the full game: start the run at it
-        def start_here(route):
-            body = route.fetch().text()
-            mark = 'if(SOLO)lv=L.findIndex(l=>l.id===slug);'
-            assert mark in body
-            route.fulfill(body=body.replace(mark, "lv=L.findIndex(l=>l.id==='sing-solfege');"),
-                          content_type='text/html')
-        pg = page()
-        pg.goto(f'{BASE}/sing-solfege')
-        pg.evaluate('localStorage.clear()')
-        pg.route(f'{BASE}/', start_here)
-        pg.goto(f'{BASE}/')
-        pg.wait_for_selector('#mic', timeout=10000)
-        check('full game has the level, with a remaining count', 'remaining' in pg.inner_text('#card'))
-        to_five(pg, 'full-game')
-        to_ten(pg, 'full-game')
-        attempt(pg, MIDDLE)
-        pg.wait_for_timeout(2000)
-        check('full game: fa so moves to the next level', pg.locator('#mic').count() == 0)
 
         check('no page errors', not errors, errors)
         b.close()

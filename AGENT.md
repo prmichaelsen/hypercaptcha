@@ -4,6 +4,8 @@
 
 - `public/index.html` — game engine and all 2D levels; L array holds
   every level in order. The solo route for each level is `/<id>`.
+  Ids in `SOLO_ONLY` (now `sing-solfege`, too hard for the run) are left
+  out of the full game; their link and `/levels` tile stay.
 - `public/frames/` — 3D levels as self-contained iframes
   (shards, spoon, whackamole, merge, golf, sandwich). Each talks to the
   parent via postMessage.

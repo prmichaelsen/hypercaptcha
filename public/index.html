@@ -745,6 +745,10 @@ const L=[
 /* ---------- level links: /<slug> plays one level on its own ("solo"); share sends the current level's link ---------- */
 const slug=location.pathname.replace(/^\/+|\/+$/g,'').toLowerCase();
 const SOLO=L.some(l=>l.id===slug);
+/* levels that keep their own link but are not part of the full game. A run saved on one of them
+   resumes by its stored index, which is now the level that followed it */
+const SOLO_ONLY=['sing-solfege'];
+if(!SOLO)L.splice(0,L.length,...L.filter(l=>!SOLO_ONLY.includes(l.id)));
 /* the full game shows the share icon from this level on (index 3 = loaves); solo pages always show it */
 const SHARE_FROM=3;
 const KEY='cp-passed';

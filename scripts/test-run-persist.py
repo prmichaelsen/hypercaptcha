@@ -197,10 +197,40 @@ def test_counters(pg):
     check('spoon: the best time is kept', best.inner_text() == 'Best: 2.5 s.', best.inner_text())
 
 
+def sing_is_out_of_the_run(pg):
+    """The singing level is a link of its own; the run is the other 28 levels."""
+    seed(pg, 'loaves')
+    check('the run has 28 levels', pg.inner_text('#rem') == '25 remaining', pg.inner_text('#rem'))
+    for _ in range(20):  # play Tap the note until a key is right
+        if 'Tap the note' not in title(pg):
+            seed(pg, 'audio')
+        pg.click('#play')
+        pg.click('#keys button[data-n="C"]')
+        if pg.inner_text('#msg').startswith('Correct'):
+            break
+    check('Tap the note leads straight to VERIFY', wait_title(pg, 'VERIFY'), title(pg))
+
+    # places saved while the singing level was at index 12 of the run's 29 levels
+    for saved, want in (({'id': 'sing-solfege', 'i': 12}, 'VERIFY'), ({'id': 'verify', 'i': 13}, 'VERIFY'),
+                        ({'id': 'golf', 'i': 28}, 'hole-in-one'), ({'id': 'gone', 'i': 28}, 'hole-in-one')):
+        seed(pg, saved['id'], {'cp-run': saved})
+        check(f"saved {saved['id']} at {saved['i']} opens {want}", wait_title(pg, want, 20000), title(pg))
+        check(f"saved {saved['id']}: the singing level is not shown", pg.locator('#mic').count() == 0)
+
+    seed(pg, 'bees')
+    pg.goto(f'{BASE}/sing-solfege')
+    check('the singing level keeps its own link', wait_title(pg, 'Please sing', 3000) and pg.is_visible('#mic'),
+          title(pg))
+    check('its link leaves the run alone', (stored(pg, 'cp-run') or {}).get('id') == 'bees', stored(pg, 'cp-run'))
+    pg.goto(f'{BASE}/levels')
+    check('/levels still lists it', pg.locator('a.tile[href="/sing-solfege"]').is_visible())
+
+
 def main():
     with sync_playwright() as p:
         b = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-        for name, fn in (('run', test_run), ('finish', test_finish), ('links', test_links), ('counters', test_counters)):
+        for name, fn in (('run', test_run), ('finish', test_finish), ('links', test_links), ('counters', test_counters),
+                         ('singing', sing_is_out_of_the_run)):
             ctx = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True)
             pg = ctx.new_page()
             pg.on('pageerror', lambda e: errors.append(str(e)))
