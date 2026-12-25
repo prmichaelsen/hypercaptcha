@@ -1,12 +1,14 @@
-/* Note judge for the "sing so la fa ti do" level. Pure functions, no DOM, no
+/* Note judge for the singing level (/sing-solfege). Pure functions, no DOM, no
    network: microphone samples go in, pass or fail comes out, and nothing is kept.
-   Movable do: the first note sung is "so" and sets the key; every later note is
-   judged by its interval from it, in any octave, within TOLERANCE cents.
+   The notes to sing are data: SEQUENCE, a list of scale degrees. Movable do: the
+   first note sung sets the key; every later note is judged by its interval from
+   it, in any octave, within TOLERANCE cents.
    Tests: scripts/test-sing-judge.mjs */
 (function (root) {
   const TOLERANCE = 50;   // cents
-  // Cents above the first note (so), modulo an octave: so la fa ti do.
-  const TARGET = [0, 200, 1000, 400, 500];
+  const SEQUENCE = ['do', 're', 'mi', 'fa', 'so', 'la', 'ti', 'do'];  // the notes to sing, in order
+  const DEGREE = { do: 0, re: 200, mi: 400, fa: 500, so: 700, la: 900, ti: 1100 };  // cents above do
+  const START_HZ = 261.63 * 2 ** (DEGREE[SEQUENCE[0]] / 1200);  // the note given after 2 misses (do = C4)
   const WINDOW = 2048, HOP_MS = 25;
   const MIN_RMS = 0.008;  // quieter than this is silence
   const CLARITY = 0.15;   // YIN threshold: lower means "clearly a tone"
@@ -75,13 +77,15 @@
     return out.map(r => ({ cents: median(r.all), ms: r.end - r.start + HOP_MS }));
   }
 
-  function judge(sung) {
-    if (sung.length !== TARGET.length) return false;
+  function judge(sung, sequence = SEQUENCE) {
+    if (sung.length !== sequence.length) return false;
     return sung.every((n, i) => {
-      const off = (((n.cents - sung[0].cents - TARGET[i]) % 1200) + 1800) % 1200 - 600;
+      const want = DEGREE[sequence[i]] - DEGREE[sequence[0]];
+      // distance from the wanted interval, folded into -600..600 so any octave counts
+      const off = ((((n.cents - sung[0].cents - want) % 1200) + 1800) % 1200) - 600;
       return Math.abs(off) <= TOLERANCE;
     });
   }
 
-  root.SingJudge = { TOLERANCE, WINDOW, HOP_MS, detect, frame, track, notes, judge, judgeSamples: (s, sr) => judge(notes(track(s, sr))) };
+  root.SingJudge = { SEQUENCE, START_HZ, TOLERANCE, WINDOW, HOP_MS, detect, frame, track, notes, judge, judgeSamples: (s, sr, sequence) => judge(notes(track(s, sr)), sequence) };
 })(typeof window !== 'undefined' ? window : globalThis);

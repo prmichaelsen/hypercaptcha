@@ -7,7 +7,7 @@ import puppeteer from '@cloudflare/puppeteer';
 import { THUMB_KEY } from './thumb.js';
 
 export const OG_W = 840, OG_H = 1200;
-export const OG_VER = '1';
+export const OG_VER = '2';
 const DOMAINS = ['hypercaptcha.com', 'captchapocalypse.com'];
 
 // The footer domain: the host the page was served from (www stripped). Hosts that

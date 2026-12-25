@@ -25,7 +25,7 @@ const LEVELS = {
   'circle': 'Draw a perfect circle',
   'smell-of-blue': 'Describe the smell of the colour blue',
   'audio': 'Tap the note you hear',
-  'sing-solfege': 'Please sing so la fa ti do',
+  'sing-solfege': 'Please sing do re mi fa so la ti do',
   'verify': 'Click the real VERIFY button',
   'spot-the-difference': 'Click every difference on the right picture',
   'shards': 'Type the characters you see',

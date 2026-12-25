@@ -494,23 +494,35 @@ const L=[
     say(wrong?`Correct. Took you ${wrong+1} tries, but humans are allowed to be bad at things.`:'Correct, first try. Perfect pitch. Human, or a tuning fork.','ok');setTimeout(next,1600);return}
    const was=playing;stop();note=pick(note);wrong++;if(was)start();
    say(jabs[(wrong-1)%jabs.length])}}},
-{ id:'sing-solfege',s:'Please sing',t:'so la fa ti do',e:'',
+{ id:'sing-solfege',s:'Please sing',t:SingJudge.SEQUENCE.join(' '),e:'',
  /* the microphone is read in this page only: samples become pitch numbers (sing-judge.js)
     and are dropped. Nothing is recorded, stored or sent. */
  r(){const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>';
-  bd.innerHTML=`<button class="play" id="mic">${MIC}<span id="mict">Tap to sing</span></button><div id="micx" style="text-align:center" hidden><p id="mice" role="alert" style="font-weight:600;margin:14px 0 10px"></p>${SOLO?'':'<button class="vb ghost" id="micskip">Skip this one</button>'}</div>`;
-  const st=state;let ctx=null,stream=null,timer=0,pending=false;
+  const SPK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
+  bd.innerHTML=`<button class="play" id="mic">${MIC}<span id="mict">Tap to sing</span></button><div id="hearw" style="text-align:center;margin-top:12px" hidden><button class="vb ghost" id="hear" style="display:inline-flex;align-items:center;gap:8px">${SPK}Hear the starting note</button></div><div id="micx" style="text-align:center" hidden><p id="mice" role="alert" style="font-weight:600;margin:14px 0 10px"></p>${SOLO?'':'<button class="vb ghost" id="micskip">Skip this one</button>'}</div>`;
+  const st=state,me=this,ask=`Please sing ${SingJudge.SEQUENCE.join(' ')}.`,hearw=$('hearw'),hear=$('hear');let ctx=null,stream=null,timer=0,pending=false;
   const label=(t,on)=>{$('mict').textContent=t;$('mic').classList.toggle('on',!!on)};
   const session=v=>{if(navigator.audioSession)try{navigator.audioSession.type=v}catch(_){}};
-  const stop=()=>{clearInterval(timer);timer=0;if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close().catch(()=>{});stream=ctx=null;session('auto')};
+  const stop=()=>{if(hear)hear.disabled=false;clearInterval(timer);timer=0;if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close().catch(()=>{});stream=ctx=null;session('auto')};
   const trouble=t=>{stop();label('Tap to sing');$('mice').textContent=t;$('micx').hidden=false};
+  /* after 2 failed tries: the one help this level gives is the first note. The run is
+     still judged in the player's own key (movable do), so the note is never a new rule. */
+  let out=null,tone=null;
+  const hush=()=>{if(!tone)return;tone.onended=null;try{tone.stop()}catch(_){}tone=null};
+  const wake=()=>{if(!out)out=new (window.AudioContext||window.webkitAudioContext)();out.resume().catch(()=>{})};   /* first called inside a tap, so iOS lets it sound later */
+  const startNote=()=>{hush();session('playback');wake();const t=out.currentTime,o=out.createOscillator(),g=out.createGain();
+   o.type='triangle';o.frequency.value=SingJudge.START_HZ;
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.6,t+.03);g.gain.setValueAtTime(.6,t+1.2);g.gain.linearRampToValueAtTime(0,t+1.5);
+   o.connect(g).connect(out.destination);o.onended=()=>{tone=null;session('auto')};o.start(t);o.stop(t+1.55);tone=o};
+  hear.onclick=startNote;hearw.hidden=!(me.fails>=2);
   let frames=[];
   const done=()=>{stop();label('Tap to sing');const ok=SingJudge.judge(SingJudge.notes(frames));frames=[];
-   if(ok){$('mic').disabled=true;pass(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5])}else say('Please sing so la fa ti do.')};
+   if(ok){$('mic').disabled=true;pass(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5])}else{say(ask);me.fails=(me.fails||0)+1;   /* kept on the level, so reload does not forget it */
+    if(me.fails>=2){hearw.hidden=false;if(me.fails===2)startNote()}}};
   const start=async()=>{if(pending)return;pending=true;msg.textContent='';msg.className='msg';$('micx').hidden=true;
    const AC=window.AudioContext||window.webkitAudioContext,md=navigator.mediaDevices;
    if(!AC||!md||!md.getUserMedia){pending=false;return trouble('No microphone found. This check needs one.')}
-   session('play-and-record');ctx=new AC();ctx.resume().catch(()=>{});   /* inside the tap, or iOS keeps it asleep */
+   hush();hear.disabled=true;wake();session('play-and-record');ctx=new AC();ctx.resume().catch(()=>{});   /* inside the tap, or iOS keeps it asleep */
    label('Waiting for the microphone');
    let got;try{got=await md.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}
    catch(e){pending=false;if(state!==st)return;const n=e&&e.name;
@@ -521,12 +533,12 @@ const L=[
    label('Listening. Tap when done.',true);
    timer=setInterval(()=>{an.getFloatTimeDomainData(buf);const now=performance.now(),f=SingJudge.frame(buf,ctx.sampleRate,now);
     frames.push(f);if(f.cents!==null)heard=now;
-    if(heard&&now-heard>2500||now-t0>20000)done()},SingJudge.HOP_MS)};
+    if(heard&&now-heard>2500||now-t0>30000)done()},SingJudge.HOP_MS)};
   $('mic').onclick=()=>timer?done():start();
   const skip=$('micskip');if(skip)skip.onclick=()=>{stop();next()};
   state.finish=()=>{if(!timer)return false;done();return true};
-  state.cleanup=stop},
- c(){return state.finish()?null:'Please sing so la fa ti do.'}},
+  state.cleanup=()=>{stop();hush();if(out)out.close().catch(()=>{});out=null}},
+ c(){return state.finish()?null:`Please sing ${SingJudge.SEQUENCE.join(' ')}.`}},
 { id:'verify',s:'Before anything else',t:'Click the real VERIFY button',e:'The other buttons are decoys.',noVerify:1,
  r(){const fakes=[['VERIFLY','That button says VERIFLY. It verifies flies.'],['VEIRFY','VEIRFY. Read it again, slowly.'],['VERІFY','That I was Cyrillic. Classic mistake.'],['VERITY','That one verifies truth. Different department.'],['V E R I F Y','That one was spaced out. Like you, apparently.'],['VERIFY.','The period makes it final. Too final.'],['VERlFY','That was a lowercase L. We are disappointed.'],['VERIFRY','VERIFRY fries things. Please do not.']];
   const all=shuffle([['VERIFY',null],...fakes]);
