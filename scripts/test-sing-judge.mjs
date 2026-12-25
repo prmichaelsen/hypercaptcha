@@ -92,40 +92,60 @@ n++;
 if (J.judge(J.notes(J.track(sungOther, 48000)), OTHER) && !J.judgeSamples(sungOther, 48000)) console.log('ok   another sequence (fa so la ti do)');
 else { fail++; console.log('FAIL another sequence (fa so la ti do)'); }
 
-// Help steps: what the level plays and what is left to sing, by failed tries.
+// The timed take: a count-in, then one beat per note. Helper notes sound on their own
+// beats; only the other beats are the player's and only those are judged.
 function same(label, got, want) {
   n++;
   if (JSON.stringify(got) === JSON.stringify(want)) return console.log(`ok   ${label}`);
   fail++;
   console.log(`FAIL ${label}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
 }
-const C4 = 261.63, played = f => (J.help?.(f).play || []).map(g => g.map(x => Math.round(x)));
-const ALL = ['do', 're', 'mi', 'fa', 'so', 'la', 'ti', 'do'];
-for (const f of [0, 1]) same(`${f} failures: nothing played`, J.help && played(f), []);
-for (const f of [2, 4]) same(`${f} failures: do played`, played(f), [[262]]);
-for (const f of [5, 9]) same(`${f} failures: do re mi played`, played(f), [[262, 294, 330]]);
-for (const f of [10, 25]) same(`${f} failures: do re mi and la ti do played`, played(f), [[262, 294, 330], [440, 494, 523]]);
-for (const f of [0, 4]) same(`${f} failures: all eight to sing`, J.help?.(f).sing, ALL);
-same('5 failures: fa so la ti do to sing', J.help?.(5).sing, ['fa', 'so', 'la', 'ti', 'do']);
-same('10 failures: fa so to sing', J.help?.(10).sing, ['fa', 'so']);
+const C4 = 261.63, ALL8 = [0, 1, 2, 3, 4, 5, 6, 7];
+const GIVEN = { 0: [], 1: [], 2: [0], 4: [0], 5: [0, 1, 2], 9: [0, 1, 2], 10: [0, 1, 2, 5, 6, 7], 25: [0, 1, 2, 5, 6, 7] };
+for (const [f, given] of Object.entries(GIVEN)) {
+  same(`${f} failures: beats played for you`, J.help(+f).given, given);
+  same(`${f} failures: beats to sing`, J.help(+f).sing, ALL8.filter(i => !given.includes(i)));
+}
+const { BEAT_MS: BEAT, TONE_MS: TONE, TAKE_MS: TAKE, slotStart } = J;
+n++;
+if (BEAT > 0 && TONE > 0 && TONE <= BEAT - 300 && slotStart(0) >= 2 * BEAT) console.log('ok   a count-in, and at least 300 ms after each played note for its echo');
+else { fail++; console.log('FAIL beat grid', BEAT, TONE); }
 
-const passes = (samples, fails) => !!J.passes?.(J.notes(J.track(samples, 48000)), fails);
-const step = (label, fails, semis, want, doHz = C4) => same(`${fails} failures: ${label}`, passes(run(doHz, semis, { voice: true }), fails), want);
-const REST = [5, 7, 9, 11, 12], MID = [5, 7];
-step('the rest alone is not enough yet', 4, REST, false);
-step('fa so la ti do passes', 5, REST, true);
-step('fa so la ti do an octave down passes', 5, REST, true, C4 / 2);
-step('fa so la ti do in another key fails', 5, REST, false, 174.61);
-step('a semitone off fails', 5, [5, 7, 10, 11, 12], false);
-step('fa so alone is not enough yet', 9, MID, false);
-step('fa so passes', 10, MID, true);
-step('fa so an octave down passes', 10, MID, true, C4 / 2);
-step('off-pitch fa fails', 10, [6, 7], false);
-step('off-pitch so fails', 10, [5, 8], false);
-step('fa so in another key fails', 10, MID, false, 293.66);
-step('so fa fails', 10, [7, 5], false);
-step('fa alone fails', 10, [5], false);
-step('the whole scale still passes in any key', 10, RIGHT, true, 174.61);
+// A take as the microphone hears it: the player's notes {slot: semitones} on the beat (late
+// by `late` ms), plus the speaker's helper notes leaking back `latency` ms after they start.
+function take(fails, sung, { doHz = C4, late = 100, len = 550, echo = 0, latency = 150, voice = true } = {}) {
+  const sr = 48000, out = new Float32Array(Math.round(TAKE * sr / 1000));
+  const put = (at, hzz, ms, amp, asVoice) => {
+    const s = render([{ f: hzz, ms }], { sr, voice: asVoice, amp, noise: 0 }), from = Math.round(at * sr / 1000);
+    for (let i = 0; i < s.length && from + i < out.length; i++) if (from + i >= 0) out[from + i] += s[i];
+  };
+  for (const [i, semis] of Object.entries(sung)) put(slotStart(+i) + late, hz(doHz, semis), len, 0.2, voice);
+  if (echo) for (const i of J.help(fails).given) put(slotStart(i) + latency, J.PLAYED[i], TONE, echo, false);
+  return J.track(out, sr);
+}
+const only = slots => Object.fromEntries(slots.map(i => [i, RIGHT[i]]));
+const judged = (label, fails, sung, want, o) => same(`${fails} failures: ${label}`, J.judgeTake(take(fails, sung, o), fails), want);
+
+for (const fails of [0, 2, 5, 10]) {
+  const { sing } = J.help(fails);
+  judged('singing only the gaps passes', fails, only(sing), true);
+  judged('gaps only, with the speaker loud in the mic', fails, only(sing), true, { echo: 0.4 });
+  judged('gaps only, slow speaker (280 ms)', fails, only(sing), true, { echo: 0.4, latency: 280 });
+  judged('an octave down', fails, only(sing), true, { doHz: C4 / 2, echo: 0.2 });
+  judged('400 ms late', fails, only(sing), true, { late: 400, echo: 0.2 });
+  judged('200 ms early', fails, only(sing), true, { late: -200, echo: 0.2 });
+  judged('the player silent, the speaker alone', fails, {}, false, { echo: 0.4 });
+  judged('the player silent, a slow speaker', fails, {}, false, { echo: 0.6, latency: 300 });
+  judged('the first gap left out', fails, only(sing.slice(1)), false, { echo: 0.2 });
+  judged('the last gap left out', fails, only(sing.slice(0, -1)), false, { echo: 0.2 });
+  judged('one gap a semitone sharp', fails, { ...only(sing), [sing[1]]: RIGHT[sing[1]] + 1 }, false, { echo: 0.2 });
+  judged('singing along with every beat', fails, only(ALL8), true, { echo: 0.2 });
+}
+judged('another key passes, nothing is played', 0, only(ALL8), true, { doHz: 174.61 });
+judged('another key passes, only do was played', 2, only(J.help(2).sing), true, { doHz: 174.61, echo: 0.2 });
+judged('another key fails once do re mi are played', 5, only(J.help(5).sing), false, { doHz: 174.61, echo: 0.2 });
+judged('fa so in another key fails', 10, only(J.help(10).sing), false, { doHz: 293.66, echo: 0.2 });
+same('0 failures: the whole run off the beat still passes', J.judgeTake(J.track(run(C4, RIGHT, { ms: 300, gap: 100, voice: true }), 48000), 0), true);
 
 console.log(fail ? `${fail} of ${n} FAILED` : `all ${n} passed`);
 process.exit(fail ? 1 : 0);

@@ -39,11 +39,13 @@ uses `cp_sing_fails`. `scripts/test-run-persist.py` checks all of it.
   but never how to pass (never names or hints at an accepted smell,
   never gives a direction toward a correct answer).
 - One exception to no-hints, chosen by the originator (2026-12-25),
-  for `/sing-solfege` only: the help steps up with failed tries. After
-  2 it plays do, after 5 do re mi, after 10 do re mi and la ti do. The
-  count stays in localStorage (`cp_sing_fails`) until the level is
-  passed. Nothing says which note was wrong or how close the player
-  was.
+  for `/sing-solfege` only: the syllables light on their beats, and the
+  help steps up with failed tries. After 2 the level plays do, after 5
+  do re mi, after 10 do re mi and la ti do, each on its own beat while
+  the player is recording; the player sings only the other beats, and
+  the microphone is not judged on the played ones. The count stays in
+  localStorage (`cp_sing_fails`) until the level is passed. Nothing
+  says which note was wrong or how close the player was.
 - The share button sends only the URL — `{url}` only, no title, no
   text.
 - The share icon sits to the right of the info icon and appears from

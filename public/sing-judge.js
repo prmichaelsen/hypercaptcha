@@ -3,9 +3,10 @@
    The notes to sing are data: SEQUENCE, a list of scale degrees. Movable do: the
    first note sung sets the key; every later note is judged by its interval from
    it, in any octave, within TOLERANCE cents.
-   Help by failed tries: after 5 the level gives the first three notes and after
-   10 the last three too. Only the notes left over then have to be sung, and they
-   are judged against the played notes (do = C4), still in any octave.
+   A take is timed like karaoke: a count-in, then one beat per note. Help by failed
+   tries: from 2 the level plays do on its beat, from 5 do re mi, from 10 do re mi
+   and la ti do. Only the other beats are the player's, and only what the microphone
+   heard on those beats is judged, so the speaker cannot sing for anyone.
    Tests: scripts/test-sing-judge.mjs */
 (function (root) {
   const TOLERANCE = 50;   // cents
@@ -22,6 +23,12 @@
   const STEP = 70;        // a frame this far from the current note starts another
   const MIN_NOTE_MS = 140;
   const BREATH_MS = 70;   // a silence this long separates two notes
+  const BEAT_MS = 800;    // one note of the sequence
+  const COUNT_IN = 3;     // beats before the first note
+  const TONE_MS = 450;    // a played note; the rest of its beat is left for its echo to die
+  const LATE_MS = 300;    // how far into the next beat a singer may still be on this note
+  const slotStart = i => (COUNT_IN + i) * BEAT_MS;   // ms from the start of the take
+  const TAKE_MS = slotStart(SEQUENCE.length) + LATE_MS + 200;
 
   // YIN (de Cheveigné and Kawahara 2002). Returns Hz, or null for silence/noise.
   function detect(buf, sr) {
@@ -80,7 +87,7 @@
       if (last && r.start - last.end < BREATH_MS + HOP_MS && Math.abs(median(r.all) - median(last.all)) <= STEP * 0.7) { last.end = r.end; last.all.push(...r.all); }
       else out.push(r);
     }
-    return out.map(r => ({ cents: median(r.all), ms: r.end - r.start + HOP_MS }));
+    return out.map(r => ({ cents: median(r.all), ms: r.end - r.start + HOP_MS, start: r.start, end: r.end + HOP_MS }));
   }
 
   // each note against base + its degree; the distance is folded into -600..600 so any octave counts
@@ -90,19 +97,34 @@
   // the whole run in the singer's own key
   const judge = (sung, sequence = SEQUENCE) => !!sung.length && matches(sung, sequence, sung[0].cents - DEGREE[sequence[0]]);
 
-  // What the level plays (groups of Hz, a gap where the singer's notes go) and what is left to sing.
+  // Which beats the level plays and which the player sings, after `fails` failed tries.
   function help(fails) {
-    const lead = fails >= 5 ? 3 : 0, tail = fails >= 10 ? 3 : 0, end = SEQUENCE.length - tail;
-    const play = fails >= 5 ? [PLAYED.slice(0, lead)] : fails >= 2 ? [PLAYED.slice(0, 1)] : [];
-    if (tail) play.push(PLAYED.slice(end));
-    return { play, sing: SEQUENCE.slice(lead, end) };
+    const lead = fails >= 5 ? 3 : fails >= 2 ? 1 : 0, tail = fails >= 10 ? 3 : 0;
+    const given = [], sing = [];
+    SEQUENCE.forEach((_, i) => (i < lead || i >= SEQUENCE.length - tail ? given : sing).push(i));
+    return { given, sing };
   }
 
-  // A try after `fails` failed ones: the whole run always passes; once notes are given, so do the rest alone.
-  function passes(sung, fails = 0) {
-    const { sing } = help(fails);
-    return judge(sung) || (sing.length < SEQUENCE.length && matches(sung, sing, 1200 * Math.log2(DO_HZ / 440)));
+  /* A timed take after `fails` failed ones: frames carry ms from the start of the take.
+     A played beat is never listened to: the microphone counts as silent there, and on
+     the count-in. The player may run late into the next beat only if it is theirs too.
+     Each of their beats is judged on the note that covers most of it.
+     The notes must fit the played key (do = C4). While do re mi are not yet given they
+     may instead be in the singer's own key, and with nothing played at all the whole
+     run also passes at any tempo. Any octave counts throughout. */
+  function judgeTake(frames, fails = 0) {
+    const { given, sing } = help(fails);
+    if (!given.length && judge(notes(frames))) return true;
+    const open = sing.map(i => [slotStart(i), slotStart(i + 1) + (given.includes(i + 1) ? 0 : LATE_MS)]);
+    const heard = notes(frames.map(f => open.some(([a, b]) => f.t >= a && f.t < b) ? f : { t: f.t, cents: null }));
+    const sung = sing.map(i => {
+      const covers = n => Math.min(n.end, slotStart(i + 1)) - Math.max(n.start, slotStart(i));
+      return heard.filter(n => covers(n) > 0).sort((a, b) => covers(b) - covers(a))[0];
+    });
+    if (sung.some(n => !n)) return false;
+    const names = sing.map(i => SEQUENCE[i]), c4 = 1200 * Math.log2(DO_HZ / 440);
+    return matches(sung, names, c4) || (given.length < 3 && matches(sung, names, sung[0].cents - DEGREE[names[0]]));
   }
 
-  root.SingJudge = { SEQUENCE, TOLERANCE, WINDOW, HOP_MS, detect, frame, track, notes, judge, help, passes, judgeSamples: (s, sr, sequence) => judge(notes(track(s, sr)), sequence) };
+  root.SingJudge = { SEQUENCE, TOLERANCE, WINDOW, HOP_MS, PLAYED, BEAT_MS, COUNT_IN, TONE_MS, TAKE_MS, slotStart, detect, frame, track, notes, judge, help, judgeTake, judgeSamples: (s, sr, sequence) => judge(notes(track(s, sr)), sequence) };
 })(typeof window !== 'undefined' ? window : globalThis);

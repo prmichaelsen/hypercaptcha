@@ -142,6 +142,16 @@ canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border
 .lvfooter{text-align:center;margin-top:14px;font-size:14px}
 .lvfooter a{color:rgba(255,255,255,.65);text-decoration:none;font-weight:600}
 .lvfooter a:hover{color:#fff}
+.kar{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;list-style:none;margin:0 0 10px;padding:0}
+.kar li{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid var(--line);border-radius:6px;color:var(--cink);font:700 17px Inter,sans-serif;transition:transform .08s}
+.kar li.given{border-style:dashed;color:var(--muted)}
+.kar li svg{width:13px;height:13px}
+.kar li.lit{background:var(--head);border-color:var(--head);color:#fff;transform:translateY(-5px)}
+.kar li.lit.given{background:var(--acc);border-color:var(--acc);color:#1d1f27}
+.karl{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 10px;font:500 14px Inter,sans-serif;color:var(--muted)}
+.karl[hidden]{display:none}
+.karl svg{flex:none;width:15px;height:15px}
+@media(prefers-reduced-motion:reduce){.kar li{transition:none}}
 </style>
 </head>
 <body>
@@ -499,53 +509,58 @@ const L=[
     and are dropped. Nothing is recorded, stored or sent. */
  r(){const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>';
   const SPK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
-  bd.innerHTML=`<button class="play" id="mic">${MIC}<span id="mict">Tap to sing</span></button><div id="hearw" style="text-align:center;margin-top:12px" hidden><button class="vb ghost" id="hear" style="display:inline-flex;align-items:center;gap:8px">${SPK}<span id="heart"></span></button></div><div id="micx" style="text-align:center" hidden><p id="mice" role="alert" style="font-weight:600;margin:14px 0 10px"></p>${SOLO?'':'<button class="vb ghost" id="micskip">Skip this one</button>'}</div>`;
-  const st=state,me=this,ask=`Please sing ${SingJudge.SEQUENCE.join(' ')}.`,hearw=$('hearw'),hear=$('hear');let ctx=null,stream=null,timer=0,pending=false;
-  const label=(t,on)=>{$('mict').textContent=t;$('mic').classList.toggle('on',!!on)};
+  const SEQ=SingJudge.SEQUENCE;
+  bd.innerHTML=`<ol class="kar" id="kar" aria-label="The notes, in order">${SEQ.map(n=>`<li><b>${n}</b></li>`).join('')}</ol><p class="karl" id="karl" hidden>${SPK}<span>Played for you. You sing the rest.</span></p><button class="play" id="mic">${MIC}<span id="mict">Tap to sing</span></button><div id="micx" style="text-align:center" hidden><p id="mice" role="alert" style="font-weight:600;margin:14px 0 10px"></p>${SOLO?'':'<button class="vb ghost" id="micskip">Skip this one</button>'}</div>`;
+  const st=state,me=this,ask=`Please sing ${SEQ.join(' ')}.`,cells=[...$('kar').children];let ctx=null,stream=null,timer=0,pending=false,frames=[],now=0;
+  const label=(t,on)=>{if($('mict').textContent!==t)$('mict').textContent=t;$('mic').classList.toggle('on',!!on)};
   const session=v=>{if(navigator.audioSession)try{navigator.audioSession.type=v}catch(_){}};
-  const stop=()=>{if(hear)hear.disabled=false;clearInterval(timer);timer=0;if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close().catch(()=>{});stream=ctx=null;session('auto')};
+  const light=i=>cells.forEach((c,k)=>c.classList.toggle('lit',k===i));
+  const stop=()=>{clearInterval(timer);timer=0;if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close().catch(()=>{});stream=ctx=null;light(-1);session('auto')};
   const trouble=t=>{stop();label('Tap to sing');$('mice').textContent=t;$('micx').hidden=false};
-  /* help steps up with the failed tries: after 2 the level plays do, after 5 do re mi, after 10
-     do re mi, a gap, la ti do. Notes played from 5 on are given (sing-judge.js). The count stays
-     in this browser, so a refresh keeps it; passing clears it. */
+  /* karaoke: a count-in, then each note lights on its beat. Help steps up with the failed
+     tries: from 2 the level plays do on its beat, from 5 do re mi, from 10 do re mi and
+     la ti do; the player sings the other beats (sing-judge.js). The count stays in this
+     browser, so a refresh keeps it; passing clears it. */
   const FK='cp_sing_fails';
   try{const v=localStorage.getItem(FK);if(v)me.fails=+v||0}catch(_){}
   const keep=n=>{me.fails=n;try{if(n)localStorage.setItem(FK,n);else localStorage.removeItem(FK)}catch(_){}};
-  const offer=()=>{hearw.hidden=!(me.fails>=2);$('heart').textContent=me.fails>=5?'Hear the given notes':'Hear the starting note'};
-  let out=null,tones=[];
-  const hush=()=>{tones.forEach(o=>{o.onended=null;try{o.stop()}catch(_){}});tones=[]};
-  const wake=()=>{if(!out)out=new (window.AudioContext||window.webkitAudioContext)();out.resume().catch(()=>{})};   /* first called inside a tap, so iOS lets it sound later */
-  const playHelp=()=>{hush();session('playback');wake();
-   const {play,sing}=SingJudge.help(me.fails||0),one=(me.fails||0)<5,hold=one?1.5:.5,step=.6;let t=out.currentTime+.02;
-   play.forEach((group,i)=>{if(i)t+=sing.length*step;
-    group.forEach(hz=>{const o=out.createOscillator(),g=out.createGain();o.type='triangle';o.frequency.value=hz;
-     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.6,t+.03);g.gain.setValueAtTime(.6,t+hold-.1);g.gain.linearRampToValueAtTime(0,t+hold);
-     o.connect(g).connect(out.destination);o.start(t);o.stop(t+hold+.05);tones.push(o);t+=step})});
-   const last=tones[tones.length-1];if(last)last.onended=()=>{tones=[];session('auto')}};
-  hear.onclick=playHelp;offer();
-  let frames=[];
-  const done=()=>{stop();label('Tap to sing');const ok=SingJudge.passes(SingJudge.notes(frames),me.fails||0);frames=[];
-   if(ok){keep(0);$('mic').disabled=true;pass(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5])}else{say(ask);keep((me.fails||0)+1);
-    offer();if([2,5,10].includes(me.fails))playHelp()}};
+  const mark=()=>{const {given}=SingJudge.help(me.fails||0);$('karl').hidden=!given.length;
+   cells.forEach((c,i)=>{const g=given.includes(i);c.className=g?'given':'';c.innerHTML=`<b>${SEQ[i]}</b>${g?SPK:''}`;c.setAttribute('aria-label',g?`${SEQ[i]}, played for you`:SEQ[i])})};
+  mark();
+  /* the played notes sound on their own beats, inside the take */
+  const schedule=t0=>SingJudge.help(me.fails||0).given.forEach(i=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=t0+SingJudge.slotStart(i)/1000,end=t+SingJudge.TONE_MS/1000;
+   o.type='triangle';o.frequency.value=SingJudge.PLAYED[i];
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.6,t+.03);g.gain.setValueAtTime(.6,end-.08);g.gain.linearRampToValueAtTime(0,end);
+   o.connect(g).connect(ctx.destination);o.start(t);o.stop(end+.02)});
+  const done=()=>{stop();label('Tap to sing');const ok=SingJudge.judgeTake(frames,me.fails||0);frames=[];
+   if(ok){keep(0);$('mic').disabled=true;pass(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5])}else{say(ask);keep((me.fails||0)+1);mark()}};
+  /* stopping early only counts as a try once every note of the player's has had its beat */
+  const end=()=>{if(now>=SingJudge.slotStart(SingJudge.help(me.fails||0).sing.at(-1)+1)){done();return true}stop();label('Tap to sing');frames=[];return false};
   const start=async()=>{if(pending)return;pending=true;msg.textContent='';msg.className='msg';$('micx').hidden=true;
    const AC=window.AudioContext||window.webkitAudioContext,md=navigator.mediaDevices;
    if(!AC||!md||!md.getUserMedia){pending=false;return trouble('No microphone found. This check needs one.')}
-   hush();hear.disabled=true;wake();session('play-and-record');ctx=new AC();ctx.resume().catch(()=>{});   /* inside the tap, or iOS keeps it asleep */
+   session('play-and-record');ctx=new AC();ctx.resume().catch(()=>{});   /* inside the tap, or iOS keeps it asleep */
    label('Waiting for the microphone');
    let got;try{got=await md.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}
    catch(e){pending=false;if(state!==st)return;const n=e&&e.name;
     return trouble(n==='NotAllowedError'||n==='SecurityError'?'The microphone is blocked. Allow it for this site, then tap again.':n==='NotFoundError'?'No microphone found. This check needs one.':'The microphone did not start. Tap to try again.')}
    pending=false;if(state!==st||!ctx){got.getTracks().forEach(t=>t.stop());return}
    stream=got;const an=ctx.createAnalyser();an.fftSize=SingJudge.WINDOW;ctx.createMediaStreamSource(stream).connect(an);
-   const buf=new Float32Array(an.fftSize),t0=performance.now();let heard=0;frames=[];
-   label('Listening. Tap when done.',true);
-   timer=setInterval(()=>{an.getFloatTimeDomainData(buf);const now=performance.now(),f=SingJudge.frame(buf,ctx.sampleRate,now);
-    frames.push(f);if(f.cents!==null)heard=now;
-    if(heard&&now-heard>2500||now-t0>30000)done()},SingJudge.HOP_MS)};
-  $('mic').onclick=()=>timer?done():start();
+   ctx.resume().catch(()=>{});
+   /* one clock, the audio context's, for the played notes, the lights and the microphone */
+   const buf=new Float32Array(an.fftSize),t0=ctx.currentTime+.1,began=performance.now();frames=[];now=0;schedule(t0);
+   const tick=()=>{now=(ctx.currentTime-t0)*1000;
+    if(now<=0&&performance.now()-began>3000)return trouble('The microphone did not start. Tap to try again.');
+    an.getFloatTimeDomainData(buf);frames.push(SingJudge.frame(buf,ctx.sampleRate,now));
+    const beat=Math.floor(now/SingJudge.BEAT_MS)-SingJudge.COUNT_IN;
+    light(beat);
+    label(beat<0?`Get ready: ${Math.min(-beat,SingJudge.COUNT_IN)}`:SingJudge.help(me.fails||0).given.includes(beat)?'Listen':'Sing',true);
+    if(now>=SingJudge.TAKE_MS)done()};
+   timer=setInterval(tick,SingJudge.HOP_MS);tick()};
+  $('mic').onclick=()=>timer?end():start();
   const skip=$('micskip');if(skip)skip.onclick=()=>{stop();keep(0);next()};
-  state.finish=()=>{if(!timer)return false;done();return true};
-  state.cleanup=()=>{stop();hush();if(out)out.close().catch(()=>{});out=null}},
+  state.finish=()=>timer?end():false;
+  state.cleanup=()=>stop()},
  c(){return state.finish()?null:`Please sing ${SingJudge.SEQUENCE.join(' ')}.`}},
 { id:'verify',s:'Before anything else',t:'Click the real VERIFY button',e:'The other buttons are decoys.',noVerify:1,
  r(){const fakes=[['VERIFLY','That button says VERIFLY. It verifies flies.'],['VEIRFY','VEIRFY. Read it again, slowly.'],['VERІFY','That I was Cyrillic. Classic mistake.'],['VERITY','That one verifies truth. Different department.'],['V E R I F Y','That one was spaced out. Like you, apparently.'],['VERIFY.','The period makes it final. Too final.'],['VERlFY','That was a lowercase L. We are disappointed.'],['VERIFRY','VERIFRY fries things. Please do not.']];
