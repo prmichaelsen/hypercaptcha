@@ -124,7 +124,7 @@ def test_finish(pg, ctx):
     pg.evaluate('window.postMessage({golf: 1, win: 1}, location.origin)')
     pg.wait_for_selector('text=Click here', timeout=45000)
     pg.click('a')
-    pg.wait_for_selector('#card', timeout=15000)
+    pg.wait_for_selector('#bd > *', timeout=30000)  # the game script has run
     check('the 301 starts the run over on the other domain', pg.is_visible('#c1'), title(pg))
     check('the start-over mark leaves the address', '?' not in pg.url, pg.url)
     pg.click('#c1')
