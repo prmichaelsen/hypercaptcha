@@ -26,6 +26,10 @@
 - Smell-of-blue judge: on fail it may say why the answer is not blue,
   but never how to pass (never names or hints at an accepted smell,
   never gives a direction toward a correct answer).
+- One exception to no-hints, chosen by the originator (2026-12-25),
+  for `/sing-solfege` only: after 2 failed tries it plays the starting
+  note (do) once and offers it again. Nothing says which note was
+  wrong or how close the player was.
 - The share button sends only the URL — `{url}` only, no title, no
   text.
 - The share icon sits to the right of the info icon and appears from
