@@ -17,6 +17,16 @@
   `CLOUDFLARE_API_KEY`, `CLOUDFLARE_EMAIL`, `CLOUDFLARE_ACCOUNT_ID`
   from `/mnt/ext/reflection/agent/secrets/`.
 
+## Surviving a refresh
+
+The full game stores the level it is on (`localStorage['cp-run']`) and
+drops it when the last level is passed; the ending's 301 link carries
+`?new`, which starts the run over on the other domain. Direct level
+links never read or write it. A level with its own counter that should
+survive a refresh uses `kept`/`keep` in `public/index.html`
+(`cp-lv-<id>`, dropped when the level is passed). The singing level
+uses `cp_sing_fails`. `scripts/test-run-persist.py` checks all of it.
+
 ## CAPTCHA rules (originator decisions, 2026-12-13)
 
 - A level's header states only the goal ("Select all X"). Never say

@@ -760,7 +760,7 @@ const forget=id=>{try{localStorage.removeItem('cp-lv-'+id)}catch(_){}};
 const saveRun=()=>{try{localStorage.setItem(RUN,JSON.stringify({id:L[lv].id,i:lv}))}catch(_){}};
 const clearRun=()=>{try{localStorage.removeItem(RUN);localStorage.removeItem('cp_sing_fails')}catch(_){}L.forEach(l=>forget(l.id))};
 /* the stored level; its index stands in if that level has since been renamed or removed */
-const resume=()=>{try{const r=JSON.parse(localStorage.getItem(RUN));if(!r)return 0;const i=L.findIndex(l=>l.id===r.id);return i>=0?i:Math.max(0,Math.min(L.length-1,r.i|0))}catch(_){return 0}};
+const resume=d=>{try{const r=JSON.parse(localStorage.getItem(RUN));if(!r)return d;const i=L.findIndex(l=>l.id===r.id);return i>=0?i:Math.max(0,Math.min(L.length-1,r.i|0))}catch(_){return d}};
 /* the link on the ending's 301 carries ?new, so a run half played on this domain starts over */
 if(new URLSearchParams(location.search).has('new')){clearRun();history.replaceState(null,'',location.pathname)}
 /* footer link: hidden in full game until 'count' level is passed; solo pages always show it */
@@ -783,7 +783,7 @@ function finish(){const id=L[lv].id;remember(id);if(state.cleanup)state.cleanup(
  $('s-another').onclick=()=>{const done=solved(),others=L.map(l=>l.id).filter(x=>x!==id),fresh=others.filter(x=>!done.includes(x)),pool=fresh.length?fresh:others;location.href='/'+pool[Math.floor(Math.random()*pool.length)]};
  $('s-full').onclick=()=>{location.href='/'}}
 if(SOLO)lv=L.findIndex(l=>l.id===slug);
-if(!SOLO)lv=resume();
+if(!SOLO)lv=resume(lv);
 function show(){const l=L[lv];if(state.cleanup)state.cleanup();state={};
  hd.style.display=l.bare?'none':'';document.querySelector('.ft').style.display=l.bare?'none':'';bd.style.minHeight=l.bare?'0':'';msg.style.display=l.bare?'none':'';
  hd.innerHTML=`${l.s?`<small>${l.s}</small>`:''}<strong>${l.t}</strong>${l.e?`<em>${l.e}</em>`:''}`;
