@@ -381,7 +381,9 @@ export class CreateJob extends DurableObject {
       await this.ctx.storage.setAlarm(Date.now());
     }
     const log = (await this.ctx.storage.get('log')) || [];
-    const { prompt, issues, feedback, ...rest } = meta;
+    // This is the public job state. creatorToken stays out: it is what proves who made the job
+    // (gallery remove), and it is handed out only in the response that creates the job.
+    const { prompt, issues, feedback, creatorToken, ...rest } = meta;
     return { ...rest, prompt, log };
   }
 
