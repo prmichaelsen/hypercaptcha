@@ -223,7 +223,7 @@ def sing_is_out_of_the_run(pg):
           title(pg))
     check('its link leaves the run alone', (stored(pg, 'cp-run') or {}).get('id') == 'bees', stored(pg, 'cp-run'))
     pg.goto(f'{BASE}/levels')
-    check('/levels does not list it', not pg.locator('a.tile[href="/sing-solfege"]').is_visible())
+    check('/levels does not list it', pg.locator('a[href="/sing-solfege"]').count() == 0)
     check('/levels still lists other levels', pg.locator('a.tile[href="/audio"]').is_visible())
 
     # "Try another" on a solo level never leads to it, even when it is the only level not yet solved

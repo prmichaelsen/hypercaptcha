@@ -441,6 +441,7 @@ export default {
       if (!res0.headers.get('content-type')?.includes('text/html')) return res0;
       const lvTitle = `All captchas — ${brand0}`;
       return withOgImage(new HTMLRewriter()
+        .on('a.tile[data-unlisted]', { element(e) { e.remove(); } })
         .on('title[data-brand-title]', { element(e) { e.setInnerContent(lvTitle); } })
         .on('meta[data-brand-og]', { element(e) { e.setAttribute('content', lvTitle); } })
         .on('[data-brand]', { element(e) { e.setInnerContent(brand0); } }),

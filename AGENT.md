@@ -9,7 +9,8 @@
 - A level is unlisted (no player-visible list leads to it, the direct
   link works) with `unlisted:1` on its record in `L` (keeps it out of
   "Try another") and `data-unlisted` on its tile in
-  `public/levels.html`. `sing-solfege` is unlisted until the originator
+  `public/levels.html` (the Worker strips that tile from `/levels`).
+  `sing-solfege` is unlisted until the originator
   decides about it (2026-12-26); remove both to list it again.
 - `public/frames/` — 3D levels as self-contained iframes
   (shards, spoon, whackamole, merge, golf, sandwich). Each talks to the
