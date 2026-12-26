@@ -45,7 +45,12 @@ uses `cp_sing_fails`. `scripts/test-run-persist.py` checks all of it.
   the player is recording; the player sings only the other beats, and
   the microphone is not judged on the played ones. The count stays in
   localStorage (`cp_sing_fails`) until the level is passed. Nothing
-  says which note was wrong or how close the player was.
+  says which note was wrong or how close the player was, except at
+  `/sing-solfege?grade`, the originator's readout of what the judge
+  heard (2026-12-25, after their correct takes failed).
+- Singing judge (`public/sing-judge.js`): the key that best fits all
+  the sung notes, 0.75 of a semitone, and the right notes in order pass
+  at any speed. The beat guides but does not bind.
 - The share button sends only the URL — `{url}` only, no title, no
   text.
 - The share icon sits to the right of the info icon and appears from

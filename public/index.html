@@ -532,7 +532,13 @@ const L=[
    o.type='triangle';o.frequency.value=SingJudge.PLAYED[i];
    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.6,t+.03);g.gain.setValueAtTime(.6,end-.08);g.gain.linearRampToValueAtTime(0,end);
    o.connect(g).connect(ctx.destination);o.start(t);o.stop(end+.02)});
-  const done=()=>{stop();label('Tap to sing');const ok=SingJudge.judgeTake(frames,me.fails||0);frames=[];
+  /* ?grade: the originator's readout of what the judge heard. Off for players, who are
+     never told which note was wrong or how close they were. */
+  const GRADE=new URLSearchParams(location.search).has('grade');let loud=0;
+  const readout=r=>{let box=$('grade');if(!box){box=document.createElement('div');box.id='grade';box.style.cssText='margin-top:14px;font:500 15px/1.7 Inter,sans-serif;text-align:center';bd.appendChild(box)}
+   const say1=n=>n.given?'played for you':n.off===null?'not heard':Math.abs(n.off)<=r.tolerance?(Math.abs(n.off)<=10?'ok':`ok, ${Math.abs(n.off)} ${n.off>0?'high':'low'}`):`${Math.abs(n.off)} ${n.off>0?'high':'low'} (too far)`;
+   box.innerHTML=`<b>${r.ok?'Passed':'Not passed'}</b><br>${r.notes.map(n=>`${n.name}: ${say1(n)}`).join('<br>')}<br>Notes heard: ${r.heard}. Mic level: ${loud<.008?'too quiet':loud<.03?'quiet':'good'}.<br>100 is one semitone; up to ${r.tolerance} passes.`};
+  const done=()=>{stop();label('Tap to sing');const r=SingJudge.explain(frames,me.fails||0),ok=r.ok;if(GRADE)readout(r);frames=[];loud=0;
    if(ok){keep(0);$('mic').disabled=true;pass(['Correct.','Fine.','Hm. Correct.','Acceptable.','Correct, somehow.'][lv%5])}else{say(ask);keep((me.fails||0)+1);mark()}};
   /* stopping early only counts as a try once every note of the player's has had its beat */
   const end=()=>{if(now>=SingJudge.slotStart(SingJudge.help(me.fails||0).sing.at(-1)+1)){done();return true}stop();label('Tap to sing');frames=[];return false};
@@ -548,10 +554,11 @@ const L=[
    stream=got;const an=ctx.createAnalyser();an.fftSize=SingJudge.WINDOW;ctx.createMediaStreamSource(stream).connect(an);
    ctx.resume().catch(()=>{});
    /* one clock, the audio context's, for the played notes, the lights and the microphone */
-   const buf=new Float32Array(an.fftSize),t0=ctx.currentTime+.1,began=performance.now();frames=[];now=0;schedule(t0);
+   const buf=new Float32Array(an.fftSize),t0=ctx.currentTime+.1,began=performance.now();frames=[];now=0;loud=0;schedule(t0);
    const tick=()=>{now=(ctx.currentTime-t0)*1000;
     if(now<=0&&performance.now()-began>3000)return trouble('The microphone did not start. Tap to try again.');
     an.getFloatTimeDomainData(buf);frames.push(SingJudge.frame(buf,ctx.sampleRate,now));
+    if(GRADE)loud=Math.max(loud,Math.sqrt(buf.reduce((a,x)=>a+x*x,0)/buf.length));
     const beat=Math.floor(now/SingJudge.BEAT_MS)-SingJudge.COUNT_IN;
     light(beat);
     label(beat<0?`Get ready: ${Math.min(-beat,SingJudge.COUNT_IN)}`:SingJudge.help(me.fails||0).given.includes(beat)?'Listen':'Sing',true);

@@ -70,7 +70,9 @@ for (let i = 0; i < RIGHT.length; i++) for (const d of [1, -1]) {
   const semis = RIGHT.slice(); semis[i] += d;
   check(`note ${i + 1} a semitone ${d > 0 ? 'sharp' : 'flat'}`, run(261.63, semis, { voice: true }), false);
 }
-check('one note 70 cents off', run(261.63, RIGHT, { cents: [0, 0, 70] }), false);
+check('one note 70 cents off passes', run(261.63, RIGHT, { cents: [0, 0, 70] }), true);
+check('one note 90 cents off', run(261.63, RIGHT, { cents: [0, 0, 90] }), false);
+check('first note 45 cents flat, the rest sharp', run(220, RIGHT, { voice: true, cents: [-45, 20, 20, 20, 20, 20, 20, 20] }), true);
 
 // Fail: completeness and order.
 for (let i = 0; i < RIGHT.length; i++) check(`note ${i + 1} missing`, run(261.63, RIGHT.filter((_, k) => k !== i), { voice: true }), false);
@@ -143,9 +145,31 @@ for (const fails of [0, 2, 5, 10]) {
 }
 judged('another key passes, nothing is played', 0, only(ALL8), true, { doHz: 174.61 });
 judged('another key passes, only do was played', 2, only(J.help(2).sing), true, { doHz: 174.61, echo: 0.2 });
-judged('another key fails once do re mi are played', 5, only(J.help(5).sing), false, { doHz: 174.61, echo: 0.2 });
+judged('another key passes on five notes', 5, only(J.help(5).sing), true, { doHz: 174.61, echo: 0.2 });
 judged('fa so in another key fails', 10, only(J.help(10).sing), false, { doHz: 293.66, echo: 0.2 });
 same('0 failures: the whole run off the beat still passes', J.judgeTake(J.track(run(C4, RIGHT, { ms: 300, gap: 100, voice: true }), 48000), 0), true);
+
+// The right notes in order pass at any speed, whatever the beat says.
+for (const fails of [0, 2, 5]) {
+  const { sing } = J.help(fails), at = J.slotStart(sing[0]);
+  for (const [label, ms, gap, wait] of [['fast', 300, 100, 0], ['dragging', 600, 200, 0], ['600 ms late', 600, 140, 600]]) {
+    const notes = semis => semis.flatMap(s => [{ f: hz(C4, s), ms }, { ms: gap }]);
+    const frames = semis => J.track(render([{ ms: at + wait }, ...notes(semis), { ms: 300 }], { voice: true }), 48000).filter(f => f.t < J.TAKE_MS);
+    const right = sing.map(i => RIGHT[i]);
+    if (at + wait + right.length * (ms + gap) > J.TAKE_MS) continue;   // does not fit in the take
+    same(`${fails} failures, ${label}: in order passes`, J.judgeTake(frames(right), fails), true);
+    same(`${fails} failures, ${label}: a wrong note fails`, J.judgeTake(frames(right.map((s, k) => k === 2 ? s + 1 : s)), fails), false);
+  }
+}
+const cough = render([{ ms: 2400 }, { f: 130, ms: 180 }, { ms: 200 }, ...RIGHT.flatMap(s => [{ f: hz(C4, s), ms: 500 }, { ms: 150 }])], { voice: true });
+same('a short extra before the run is ignored', J.judgeTake(J.track(cough, 48000), 0), true);
+
+// The readout: what was heard for each beat, in cents off the key.
+const read = J.explain(take(2, { ...only(J.help(2).sing), 3: RIGHT[3] + 1 }), 2);
+same('readout: do was played', read.notes[0], { name: 'do', given: true });
+same('readout: fa about a semitone sharp', Math.abs(read.notes[3].off - 100) <= 10, true);
+same('readout: mi on pitch', Math.abs(read.notes[2].off) <= 10, true);
+same('readout: silence hears nothing', J.explain(take(0, {}), 0).notes.map(x => x.off), ALL8.map(() => null));
 
 console.log(fail ? `${fail} of ${n} FAILED` : `all ${n} passed`);
 process.exit(fail ? 1 : 0);
