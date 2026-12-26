@@ -28,6 +28,7 @@ main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
 @media(min-width:520px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:720px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
 .tile{background:var(--card);color:var(--cink);border-radius:6px;border:1px solid var(--line);overflow:hidden;text-decoration:none;display:flex;flex-direction:column;transition:transform .12s,box-shadow .12s}
+.tile[data-unlisted]{display:none}
 .tile:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .tile-head{background:#1a73e8;color:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
 .tile-head strong{display:block;font:600 14px/1.3 Inter,sans-serif;color:#fff}
@@ -93,7 +94,7 @@ main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
   <div class="tile-head"><strong>Tap the note</strong><span>Tap the note you hear</span></div>
   <img src="/thumbs/audio.png" alt="" loading="lazy">
 </a>
-<a class="tile" href="/sing-solfege">
+<a class="tile" href="/sing-solfege" data-unlisted>
   <div class="tile-head"><strong>Sing</strong><span>Please sing do re mi fa so la ti do</span></div>
   <img src="/thumbs/sing-solfege.png" alt="" loading="lazy">
 </a>

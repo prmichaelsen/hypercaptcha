@@ -5,7 +5,12 @@
 - `public/index.html` — game engine and all 2D levels; L array holds
   every level in order. The solo route for each level is `/<id>`.
   Ids in `SOLO_ONLY` (now `sing-solfege`, too hard for the run) are left
-  out of the full game; their link and `/levels` tile stay.
+  out of the full game; their direct link stays.
+- A level is unlisted (no player-visible list leads to it, the direct
+  link works) with `unlisted:1` on its record in `L` (keeps it out of
+  "Try another") and `data-unlisted` on its tile in
+  `public/levels.html`. `sing-solfege` is unlisted until the originator
+  decides about it (2026-12-26); remove both to list it again.
 - `public/frames/` — 3D levels as self-contained iframes
   (shards, spoon, whackamole, merge, golf, sandwich). Each talks to the
   parent via postMessage.

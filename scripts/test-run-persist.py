@@ -223,7 +223,23 @@ def sing_is_out_of_the_run(pg):
           title(pg))
     check('its link leaves the run alone', (stored(pg, 'cp-run') or {}).get('id') == 'bees', stored(pg, 'cp-run'))
     pg.goto(f'{BASE}/levels')
-    check('/levels still lists it', pg.locator('a.tile[href="/sing-solfege"]').is_visible())
+    check('/levels does not list it', not pg.locator('a.tile[href="/sing-solfege"]').is_visible())
+    check('/levels still lists other levels', pg.locator('a.tile[href="/audio"]').is_visible())
+
+    # "Try another" on a solo level never leads to it, even when it is the only level not yet solved
+    ids = pg.eval_on_selector_all('a.tile', 'els => els.map(e => e.getAttribute("href").slice(1))')
+    pg.evaluate('a => localStorage.setItem("cp-passed", JSON.stringify(a))', [x for x in ids if x != 'sing-solfege'])
+    pg.goto(f'{BASE}/audio')
+    for _ in range(20):  # play Tap the note until a key is right
+        pg.click('#play')
+        pg.click('#keys button[data-n="C"]')
+        if pg.inner_text('#msg').startswith('Correct'):
+            break
+        pg.goto(f'{BASE}/audio')
+    pg.wait_for_selector('#s-another')
+    with pg.expect_navigation():  # every listed level is solved, so today the only fresh one is the singing level
+        pg.click('#s-another')
+    check('Try another skips the singing level', not pg.url.endswith('/sing-solfege'), pg.url)
 
 
 def main():

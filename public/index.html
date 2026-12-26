@@ -504,7 +504,7 @@ const L=[
     say(wrong?`Correct. Took you ${wrong+1} tries, but humans are allowed to be bad at things.`:'Correct, first try. Perfect pitch. Human, or a tuning fork.','ok');setTimeout(next,1600);return}
    const was=playing;stop();note=pick(note);wrong++;keep('audio',{wrong});if(was)start();
    say(jabs[(wrong-1)%jabs.length])}}},
-{ id:'sing-solfege',s:'Please sing',t:SingJudge.SEQUENCE.join(' '),e:'',
+{ id:'sing-solfege',unlisted:1,s:'Please sing',t:SingJudge.SEQUENCE.join(' '),e:'',
  /* the microphone is read in this page only: samples become pitch numbers (sing-judge.js)
     and are dropped. Nothing is recorded, stored or sent. */
  r(){const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>';
@@ -806,7 +806,7 @@ function finish(){const id=L[lv].id;remember(id);if(state.cleanup)state.cleanup(
  vb.style.visibility='hidden';
  bd.innerHTML=`<div class="solo"><h2>Verified.</h2><div class="sb"><button class="vb" id="s-share">${shareIcon}Share</button><button class="vb ghost" id="s-another">Try another</button><button class="vb ghost" id="s-full">Play the full game</button></div></div>`;
  $('s-share').onclick=share;
- $('s-another').onclick=()=>{const done=solved(),others=L.map(l=>l.id).filter(x=>x!==id),fresh=others.filter(x=>!done.includes(x)),pool=fresh.length?fresh:others;location.href='/'+pool[Math.floor(Math.random()*pool.length)]};
+ $('s-another').onclick=()=>{const done=solved(),others=L.filter(l=>!l.unlisted).map(l=>l.id).filter(x=>x!==id),fresh=others.filter(x=>!done.includes(x)),pool=fresh.length?fresh:others;location.href='/'+pool[Math.floor(Math.random()*pool.length)]};
  $('s-full').onclick=()=>{location.href='/'}}
 if(SOLO)lv=L.findIndex(l=>l.id===slug);
 if(!SOLO)lv=resume(lv);
