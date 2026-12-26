@@ -788,19 +788,26 @@ const clearRun=()=>{try{localStorage.removeItem(RUN);localStorage.removeItem('cp
 /* the stored level; its index stands in if that level has since been renamed or removed */
 const resume=d=>{try{const r=JSON.parse(localStorage.getItem(RUN));if(!r)return d;const i=L.findIndex(l=>l.id===r.id);return i>=0?i:Math.max(0,Math.min(L.length-1,r.i|0))}catch(_){return d}};
 /* ---------- the game, once beaten ----------
-   cp-beaten holds when. hypercaptcha.com and captchapocalypse.com share no storage, so the ending's
-   301 link carries ?beaten=1 to the other one. ?new starts the full game over (the "again" links). */
-const WON='cp-beaten';
+   cp-human holds when. hypercaptcha.com and captchapocalypse.com share no storage, so the ending's
+   301 link carries ?human=1 to the other one: there the winner gets level 1's checkbox alone and then
+   the list. ?new starts the full game over (the "again" links). */
+const WON='cp-human';
+/* the mark's first name, saved for part of 2026-12-26 */
+try{const old=localStorage.getItem('cp-beaten');if(old){localStorage.setItem(WON,old);localStorage.removeItem('cp-beaten')}}catch(_){}
 const markBeaten=()=>{try{if(!localStorage.getItem(WON))localStorage.setItem(WON,Date.now())}catch(_){}};
 const beaten=()=>{try{return!!localStorage.getItem(WON)}catch(_){return false}};
 const running=()=>{try{return!!localStorage.getItem(RUN)}catch(_){return false}};
-const Q=new URLSearchParams(location.search),ARRIVED=Q.has('beaten');
+const Q=new URLSearchParams(location.search),ARRIVED=Q.has('human');
 if(ARRIVED)markBeaten();
-if(ARRIVED||Q.has('new')){clearRun();history.replaceState(null,'',location.pathname)}
+/* stays in the address until the box is ticked, so a refresh shows the box again */
+const PROVE=ARRIVED&&!SOLO;
+if(ARRIVED||Q.has('new'))clearRun();
+if((ARRIVED||Q.has('new'))&&!PROVE)history.replaceState(null,'',location.pathname);
 /* a winner with no game under way gets the list of every CAPTCHA, not level 1 */
-const TO_LIST=!SOLO&&!Q.has('new')&&(ARRIVED||beaten())&&!running();
-/* footer link: hidden in full game until 'count' level is passed; solo pages and winners always see it */
-{const lf=document.getElementById('lvfooter');if(lf&&!SOLO)lf.hidden=!(solved().includes('count')||beaten());}
+const TO_LIST=!SOLO&&!PROVE&&!Q.has('new')&&beaten()&&!running();
+/* footer link: hidden in full game until 'count' level is passed; solo pages and winners always see it,
+   except beside the arriving winner's checkbox */
+{const lf=document.getElementById('lvfooter');if(lf&&!SOLO)lf.hidden=PROVE||!(solved().includes('count')||beaten());}
 const levelUrl=()=>location.origin+'/'+L[lv].id;
 const copied=()=>{msg.style.display='';say('Link copied.','info')};
 async function share(){const url=levelUrl();
@@ -826,8 +833,8 @@ function show(){const l=L[lv];if(state.cleanup)state.cleanup();state={};
  msg.textContent='';msg.className='msg';vb.style.visibility=l.noVerify?'hidden':'visible';vb.disabled=false;$('share').hidden=!(SOLO||lv>=SHARE_FROM);
  /* full game only: CAPTCHAs left including this one, from the share level on; hidden on the count level */
  {const r=$('rem'),off=SOLO||l.bare||lv<SHARE_FROM||l.id==='count';r.hidden=off;r.textContent=off?'':`${L.length-lv} remaining`}
-l.r();if(!SOLO)saveRun()}
-function next(){forget(L[lv].id);if(SOLO)return finish();lv++;if(lv>=L.length)return end();show()}
+l.r();if(!SOLO&&!PROVE)saveRun()}
+function next(){forget(L[lv].id);if(SOLO)return finish();if(PROVE)return location.replace('/levels');lv++;if(lv>=L.length)return end();show()}
 function end(){
  clearRun();markBeaten();
  const host=location.hostname.replace(/^www\./,'');
@@ -845,7 +852,7 @@ function end(){
   document.documentElement.style.colorScheme='light';
   document.title='301 Moved Permanently';
   document.body.setAttribute('style','margin:8px;background:#fff;color:#000;font:16px "Times New Roman",Times,serif');
-  document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}?beaten=1">Click here if you are not redirected.</a></p><hr>`},2200)}
+  document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}?human=1">Click here if you are not redirected.</a></p><hr>`},2200)}
 vb.onclick=()=>{const r=L[lv].c?L[lv].c():true;if(r===null)return;
  if(r===true){
   if(!SOLO&&L[lv].id==='count'){remember('count');const lf=document.getElementById('lvfooter');if(lf)lf.hidden=false;}

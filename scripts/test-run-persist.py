@@ -120,7 +120,7 @@ def test_finish(pg, ctx):
     pg.reload()
     check('refresh after finishing opens the list, not level 1', on_list(pg), pg.url)
 
-    # the other domain already holds a half-played run: the 301 must still open the list
+    # the other domain already holds a half-played run: the 301 must still drop it
     other = href.split('?')[0].rstrip('/')
     if LOCAL:
         ctx.route(f'{other}/**', lambda route: route.fulfill(
@@ -133,7 +133,9 @@ def test_finish(pg, ctx):
     pg.evaluate('window.postMessage({golf: 1, win: 1}, location.origin)')
     pg.wait_for_selector('text=Click here', timeout=45000)
     pg.click('a')
-    check('the 301 opens the list on the other domain', on_list(pg), pg.url)
+    check('the 301 shows the checkbox on the other domain', wait_title(pg, 'Confirm', 8000) and pg.is_visible('#c1'), pg.url)
+    pg.click('#c1')
+    check('ticking it opens the list', on_list(pg), pg.url)
     check('the half-played run there is dropped', stored(pg, 'cp-run') is None, stored(pg, 'cp-run'))
     pg.click('header a.back')
     check('playing again starts at level 1', wait_title(pg, 'Confirm', 8000) and pg.is_visible('#c1'), pg.url)

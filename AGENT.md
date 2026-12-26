@@ -36,10 +36,13 @@ uses `cp_sing_fails`. `scripts/test-run-persist.py` checks all of it.
 
 ## Beating the game
 
-Passing the last level sets `localStorage['cp-beaten']`. The two
-domains share no storage, so the ending's 301 link carries `?beaten=1`
-and the other domain sets the same mark. A winner with no run under
-way is sent from `/` to `/levels`. `/?new` starts the full game over;
+Passing the last level sets `localStorage['cp-human']`. The two
+domains share no storage, so the ending's 301 link carries `?human=1`
+and the other domain sets the same mark. Arriving by that link shows
+only level 1's checkbox; ticking it opens `/levels` (originator,
+2026-12-26). On later visits a winner with no run under way is sent
+from `/` to `/levels`. The site never says "you won" or "beaten": the
+joke is that you finally proved you are human. `/?new` starts the full game over;
 `public/won.js` puts it on the "Play the full game" links of `/levels`
 and `/gallery`. `scripts/test-beaten.py` checks both directions
 (`--live` runs it on the real domains).

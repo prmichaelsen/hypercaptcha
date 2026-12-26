@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Beating the full game on one domain is known on the other.
 
-Beats the game on each domain in turn, follows the ending's 301 link, and checks
-that the other domain holds the mark, opens every listed CAPTCHA instead of
-level 1, and can still start the full game over on purpose.
+Beats the game on each domain in turn, follows the ending's 301 link (?human=1),
+and checks that the other domain holds the mark, shows only the "I'm not a robot"
+checkbox, goes to the list of every CAPTCHA once it is ticked, and can still
+start the full game over on purpose.
 Usage: python3 scripts/test-beaten.py [baseUrl] [--shots DIR]
 Default base is wrangler dev, with both domains routed to it. With --live the
 real domains are used.
 """
+import re
 import sys
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
@@ -61,8 +63,23 @@ def on_level_1(pg):
     return waits(pg, '() => location.pathname === "/" && document.querySelector("#c1")')
 
 
+def checkbox_alone(pg):
+    """The first level's checkbox and nothing that leads elsewhere."""
+    return waits(pg, """() => location.pathname === "/" && document.querySelector("#c1")
+        && !document.querySelector("#lvfooter").checkVisibility()
+        && document.querySelector("#rem").hidden && document.querySelector("#share").hidden""", ms=3000)
+
+
 def to_local(domain):
-    return lambda route: route.fulfill(response=route.fetch(url=BASE + route.request.url[len(domain):]))
+    def handle(route):
+        try:
+            route.fulfill(response=route.fetch(url=BASE + route.request.url[len(domain):]))
+        except Exception:
+            try:  # a picture still loading when the page moves on, or a reset from wrangler dev
+                route.abort()
+            except Exception:
+                pass
+    return handle
 
 
 def new_context(browser, size):
@@ -97,19 +114,29 @@ def beat_then_cross(pg, here, there, tag):
     pg.wait_for_selector('#gf.on', timeout=45000)
     pg.evaluate('window.postMessage({golf: 1, win: 1}, location.origin)')
     pg.wait_for_selector('text=Click here', timeout=45000)
-    check(f'{name}: the win is recorded here', bool(stored(pg, 'cp-beaten')), stored(pg, 'cp-beaten'))
+    check(f'{name}: the win is recorded here', bool(stored(pg, 'cp-human')), stored(pg, 'cp-human'))
     href = pg.get_attribute('a', 'href') or ''
     check(f'{name}: the 301 link goes to the other domain', href.startswith(f'{there}/'), href)
+    check(f'{name}: the 301 link says ?human=1', href == f'{there}/?human=1', href)
 
     pg.click('a')
-    check(f'{name} -> other: the link lands on the list of all CAPTCHAs', on_list(pg), pg.url)
-    check(f'{name} -> other: the mark is recorded there', bool(stored(pg, 'cp-beaten')), stored(pg, 'cp-beaten'))
+    check(f'{name} -> other: the link lands on the checkbox alone', checkbox_alone(pg), pg.url)
+    check(f'{name} -> other: the mark is recorded there', bool(stored(pg, 'cp-human')), stored(pg, 'cp-human'))
+    shot(pg, f'{tag}-checkbox')
+    pg.reload()
+    check(f'{name} -> other: a refresh before ticking keeps the checkbox', checkbox_alone(pg), pg.url)
+    if not checkbox_alone(pg):
+        return
+    pg.click('#c1')
+    check(f'{name} -> other: ticking it opens the list of all CAPTCHAs', on_list(pg), pg.url)
     check(f'{name} -> other: the mark leaves the address', path(pg) == '/levels', pg.url)
     if not on_list(pg):
         return
     tiles = pg.locator('a.tile').count()
     check(f'{name} -> other: every listed CAPTCHA is there', tiles == 28 and pg.is_visible('a.tile[href="/golf"]'), tiles)
-    check(f'{name} -> other: it says the game was beaten', pg.is_visible('#beaten'))
+    check(f'{name} -> other: it says they are human, not that they won',
+          pg.is_visible('#beaten') and 'human' in pg.inner_text('#beaten')
+          and not re.search(r'beat|won|win', pg.inner_text('#beaten'), re.I))
     shot(pg, f'{tag}-list')
 
     for domain, label in ((there, 'other domain'), (here, 'winning domain')):
@@ -152,11 +179,21 @@ def solo_full_button(pg):
     """'Play the full game' after a single CAPTCHA starts the game for a winner."""
     here = DOMAINS[0]
     pg.goto(f'{here}/favicon.svg')
-    pg.evaluate('localStorage.setItem("cp-beaten", "1")')
+    pg.evaluate('localStorage.setItem("cp-human", "1")')
     pg.goto(f'{here}/confirm')
     pg.click('#c1')
     pg.click('#s-full')
     check('solo page: Play the full game starts level 1 for a winner', on_level_1(pg), pg.url)
+
+
+def first_name_of_the_mark(pg):
+    """A mark saved as cp-beaten (the first release, 2026-12-26) still counts."""
+    here = DOMAINS[0]
+    pg.goto(f'{here}/favicon.svg')
+    pg.evaluate('localStorage.setItem("cp-beaten", "1")')
+    pg.goto(f'{here}/')
+    check('a win saved as cp-beaten still opens the list', on_list(pg), pg.url)
+    check('it is saved as cp-human now', stored(pg, 'cp-human') == 1 and stored(pg, 'cp-beaten') is None)
 
 
 def main():
@@ -166,7 +203,8 @@ def main():
         runs = [('phone-from-hypercaptcha', (390, 844), lambda pg: beat_then_cross(pg, a, c, 'phone-from-hypercaptcha')),
                 ('desktop-from-captchapocalypse', (1440, 900),
                  lambda pg: beat_then_cross(pg, c, a, 'desktop-from-captchapocalypse')),
-                ('solo', (390, 844), solo_full_button)]
+                ('solo', (390, 844), solo_full_button),
+                ('first-name', (390, 844), first_name_of_the_mark)]
         for name, size, fn in runs:
             ctx = new_context(b, size)
             pg = ctx.new_page()
@@ -181,7 +219,12 @@ def main():
                               ('narrow-list', (320, 700))):
                 ctx = new_context(b, size)
                 pg = ctx.new_page()
-                pg.goto(f'{a}/?beaten=1')
+                pg.goto(f'{a}/?human=1')
+                if checkbox_alone(pg):
+                    wide = pg.evaluate('document.documentElement.scrollWidth')
+                    check(f'{tag}: no sideways scroll on the checkbox', wide <= size[0], wide)
+                    shot(pg, tag.replace('list', 'checkbox'))
+                    pg.click('#c1')
                 if on_list(pg):
                     wide = pg.evaluate('document.documentElement.scrollWidth')
                     check(f'{tag}: no sideways scroll', wide <= size[0], wide)
