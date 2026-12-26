@@ -140,8 +140,8 @@ canvas{width:100%;aspect-ratio:1.2;background:light-dark(#fffdf5,#20232f);border
 .solo .sb .ghost{border-radius:3px;font-weight:600;letter-spacing:0}
 @media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
 .lvfooter{text-align:center;margin-top:14px;font-size:14px}
-.lvfooter a{color:rgba(255,255,255,.65);text-decoration:none;font-weight:600}
-.lvfooter a:hover{color:#fff}
+.lvfooter a{color:var(--muted);text-decoration:none;font-weight:600}
+.lvfooter a:hover{color:var(--cink)}
 .kar{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;list-style:none;margin:0 0 10px;padding:0}
 .kar li{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid var(--line);border-radius:6px;color:var(--cink);font:700 17px Inter,sans-serif;transition:transform .08s}
 .kar li.given{border-style:dashed;color:var(--muted)}
@@ -787,10 +787,20 @@ const saveRun=()=>{try{localStorage.setItem(RUN,JSON.stringify({id:L[lv].id,i:lv
 const clearRun=()=>{try{localStorage.removeItem(RUN);localStorage.removeItem('cp_sing_fails')}catch(_){}L.forEach(l=>forget(l.id))};
 /* the stored level; its index stands in if that level has since been renamed or removed */
 const resume=d=>{try{const r=JSON.parse(localStorage.getItem(RUN));if(!r)return d;const i=L.findIndex(l=>l.id===r.id);return i>=0?i:Math.max(0,Math.min(L.length-1,r.i|0))}catch(_){return d}};
-/* the link on the ending's 301 carries ?new, so a run half played on this domain starts over */
-if(new URLSearchParams(location.search).has('new')){clearRun();history.replaceState(null,'',location.pathname)}
-/* footer link: hidden in full game until 'count' level is passed; solo pages always show it */
-{const lf=document.getElementById('lvfooter');if(lf&&!SOLO)lf.hidden=!solved().includes('count');}
+/* ---------- the game, once beaten ----------
+   cp-beaten holds when. hypercaptcha.com and captchapocalypse.com share no storage, so the ending's
+   301 link carries ?beaten=1 to the other one. ?new starts the full game over (the "again" links). */
+const WON='cp-beaten';
+const markBeaten=()=>{try{if(!localStorage.getItem(WON))localStorage.setItem(WON,Date.now())}catch(_){}};
+const beaten=()=>{try{return!!localStorage.getItem(WON)}catch(_){return false}};
+const running=()=>{try{return!!localStorage.getItem(RUN)}catch(_){return false}};
+const Q=new URLSearchParams(location.search),ARRIVED=Q.has('beaten');
+if(ARRIVED)markBeaten();
+if(ARRIVED||Q.has('new')){clearRun();history.replaceState(null,'',location.pathname)}
+/* a winner with no game under way gets the list of every CAPTCHA, not level 1 */
+const TO_LIST=!SOLO&&!Q.has('new')&&(ARRIVED||beaten())&&!running();
+/* footer link: hidden in full game until 'count' level is passed; solo pages and winners always see it */
+{const lf=document.getElementById('lvfooter');if(lf&&!SOLO)lf.hidden=!(solved().includes('count')||beaten());}
 const levelUrl=()=>location.origin+'/'+L[lv].id;
 const copied=()=>{msg.style.display='';say('Link copied.','info')};
 async function share(){const url=levelUrl();
@@ -807,7 +817,7 @@ function finish(){const id=L[lv].id;remember(id);if(state.cleanup)state.cleanup(
  bd.innerHTML=`<div class="solo"><h2>Verified.</h2><div class="sb"><button class="vb" id="s-share">${shareIcon}Share</button><button class="vb ghost" id="s-another">Try another</button><button class="vb ghost" id="s-full">Play the full game</button></div></div>`;
  $('s-share').onclick=share;
  $('s-another').onclick=()=>{const done=solved(),others=L.filter(l=>!l.unlisted).map(l=>l.id).filter(x=>x!==id),fresh=others.filter(x=>!done.includes(x)),pool=fresh.length?fresh:others;location.href='/'+pool[Math.floor(Math.random()*pool.length)]};
- $('s-full').onclick=()=>{location.href='/'}}
+ $('s-full').onclick=()=>{location.href=beaten()&&!running()?'/?new':'/'}}
 if(SOLO)lv=L.findIndex(l=>l.id===slug);
 if(!SOLO)lv=resume(lv);
 function show(){const l=L[lv];if(state.cleanup)state.cleanup();state={};
@@ -819,7 +829,7 @@ function show(){const l=L[lv];if(state.cleanup)state.cleanup();state={};
 l.r();if(!SOLO)saveRun()}
 function next(){forget(L[lv].id);if(SOLO)return finish();lv++;if(lv>=L.length)return end();show()}
 function end(){
- clearRun();
+ clearRun();markBeaten();
  const host=location.hostname.replace(/^www\./,'');
  const other=host.includes('hypercaptcha')?'https://captchapocalypse.com/':'https://hypercaptcha.com/';
  document.querySelectorAll('style,link[rel=stylesheet]').forEach(e=>e.remove());
@@ -835,7 +845,7 @@ function end(){
   document.documentElement.style.colorScheme='light';
   document.title='301 Moved Permanently';
   document.body.setAttribute('style','margin:8px;background:#fff;color:#000;font:16px "Times New Roman",Times,serif');
-  document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}?new">Click here if you are not redirected.</a></p><hr>`},2200)}
+  document.body.innerHTML=`<h1 style="text-align:center">301 Moved Permanently</h1><p style="text-align:center"><a href="${other}?beaten=1">Click here if you are not redirected.</a></p><hr>`},2200)}
 vb.onclick=()=>{const r=L[lv].c?L[lv].c():true;if(r===null)return;
  if(r===true){
   if(!SOLO&&L[lv].id==='count'){remember('count');const lf=document.getElementById('lvfooter');if(lf)lf.hidden=false;}
@@ -848,7 +858,8 @@ $('reload').onclick=()=>{if(state.cmd)return state.cmd('reload');show();if(lv<3)
 $('audio').onclick=()=>state.cmd?state.cmd('audio'):lv<3?say('Audio challenge is not available.','info'):say(['Audio challenge: please hum the traffic light.','Audio challenge: whisper the word "bread" until it stops sounding real.','Audio challenge: the sloth will now say the answer. Please wait four to six business days.'][lv%3],'info');
 $('info').onclick=()=>state.cmd?state.cmd('info'):lv<3?say(lv===2?'Type the characters in the image, then click Verify.':'Select each image that contains the object described, then click Verify.','info'):say('Help: we cannot tell you how to be human. That is the whole point.','info');
 $('share').onclick=share;
-show();
+/* show() would save a run at level 1, so a winner leaving for the list never runs it */
+if(TO_LIST)location.replace('/levels');else show();
 }
 </script>
 </body>

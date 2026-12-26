@@ -28,12 +28,21 @@
 ## Surviving a refresh
 
 The full game stores the level it is on (`localStorage['cp-run']`) and
-drops it when the last level is passed; the ending's 301 link carries
-`?new`, which starts the run over on the other domain. Direct level
-links never read or write it. A level with its own counter that should
+drops it when the last level is passed. Direct level links never read
+or write it. A level with its own counter that should
 survive a refresh uses `kept`/`keep` in `public/index.html`
 (`cp-lv-<id>`, dropped when the level is passed). The singing level
 uses `cp_sing_fails`. `scripts/test-run-persist.py` checks all of it.
+
+## Beating the game
+
+Passing the last level sets `localStorage['cp-beaten']`. The two
+domains share no storage, so the ending's 301 link carries `?beaten=1`
+and the other domain sets the same mark. A winner with no run under
+way is sent from `/` to `/levels`. `/?new` starts the full game over;
+`public/won.js` puts it on the "Play the full game" links of `/levels`
+and `/gallery`. `scripts/test-beaten.py` checks both directions
+(`--live` runs it on the real domains).
 
 ## CAPTCHA rules (originator decisions, 2026-12-13)
 

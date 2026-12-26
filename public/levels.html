@@ -20,13 +20,16 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:light-dark(#f4f5f7,#15171c);color:var(--cink);font:16px/1.5 Inter,system-ui,sans-serif;min-height:100vh}
 header{max-width:900px;margin:0 auto;padding:32px 16px 0;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-header h1{font:700 28px Fredoka,sans-serif;margin:0;flex:1}
+header h1{font:700 28px Fredoka,sans-serif;margin:0;flex:1;white-space:nowrap;min-width:auto}
 header a.back{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}
 header a.back:hover{color:var(--cink)}
 main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(min-width:520px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:720px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
+#beaten{display:flex;align-items:center;gap:8px;margin:0 0 16px;font-weight:600}
+#beaten[hidden]{display:none}
+#beaten svg{flex:none;color:var(--ok)}
 .tile{background:var(--card);color:var(--cink);border-radius:6px;border:1px solid var(--line);overflow:hidden;text-decoration:none;display:flex;flex-direction:column;transition:transform .12s,box-shadow .12s}
 .tile:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .tile-head{background:#1a73e8;color:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
@@ -44,6 +47,7 @@ main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
   </a>
 </header>
 <main>
+<p id="beaten" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>Game beaten. Every CAPTCHA is open.</p>
 <div style="padding:0 0 20px;display:flex;gap:12px;flex-wrap:wrap">
   <a href="/create" style="display:inline-flex;align-items:center;gap:6px;background:#1a73e8;color:#fff;border-radius:3px;font:700 15px Inter,sans-serif;padding:0 20px;min-height:44px;text-decoration:none">MAKE YOUR OWN</a>
   <a href="/gallery" style="display:inline-flex;align-items:center;gap:6px;background:none;color:light-dark(#1558b0,#8ab4f8);border:2px solid light-dark(#1558b0,#8ab4f8);border-radius:3px;font:700 15px Inter,sans-serif;padding:0 20px;min-height:44px;text-decoration:none">PLAYER GALLERY</a>
@@ -167,5 +171,6 @@ main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
 </a>
 </div>
 </main>
+<script src="/won.js"></script>
 </body>
 </html>

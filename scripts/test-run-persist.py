@@ -38,6 +38,15 @@ def stored(pg, key):
     return pg.evaluate('k => JSON.parse(localStorage.getItem(k) || "null")', key)
 
 
+def on_list(pg):
+    try:
+        pg.wait_for_function('() => location.pathname === "/levels" && document.querySelector(".grid .tile")',
+                             timeout=30000)
+        return True
+    except Exception:
+        return False
+
+
 def seed(pg, level, extra=None):
     """Put the run on a level the way the page itself stores it, then load it."""
     pg.goto(f'{BASE}/favicon.svg')
@@ -109,9 +118,9 @@ def test_finish(pg, ctx):
     check('the 301 goes to the other domain', re.match(r'https://(hypercaptcha|captchapocalypse)\.com/', href or '') and
           href.split('/')[2] != BASE.split('/')[2], href)
     pg.reload()
-    check('refresh after finishing starts at level 1', pg.is_visible('#c1'))
+    check('refresh after finishing opens the list, not level 1', on_list(pg), pg.url)
 
-    # the other domain already holds a half-played run: the 301 must still start over
+    # the other domain already holds a half-played run: the 301 must still open the list
     other = href.split('?')[0].rstrip('/')
     if LOCAL:
         ctx.route(f'{other}/**', lambda route: route.fulfill(
@@ -124,8 +133,10 @@ def test_finish(pg, ctx):
     pg.evaluate('window.postMessage({golf: 1, win: 1}, location.origin)')
     pg.wait_for_selector('text=Click here', timeout=45000)
     pg.click('a')
-    pg.wait_for_selector('#bd > *', timeout=30000)  # the game script has run
-    check('the 301 starts the run over on the other domain', pg.is_visible('#c1'), title(pg))
+    check('the 301 opens the list on the other domain', on_list(pg), pg.url)
+    check('the half-played run there is dropped', stored(pg, 'cp-run') is None, stored(pg, 'cp-run'))
+    pg.click('header a.back')
+    check('playing again starts at level 1', wait_title(pg, 'Confirm', 8000) and pg.is_visible('#c1'), pg.url)
     check('the start-over mark leaves the address', '?' not in pg.url, pg.url)
     pg.click('#c1')
     wait_title(pg, 'traffic lights')
